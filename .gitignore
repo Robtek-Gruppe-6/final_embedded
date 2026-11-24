@@ -1,0 +1,19 @@
+# Vivado project (recreated from scripts)
+vivado/project/
+vivado/build/
+
+# Vivado logs and temp files
+*.jou
+*.log
+*.str
+.Xil/
+webtalk*
+hs_err_pid*
+*.backup.jou
+*.backup.log
+
+# Vitis
+vitis/build/
+_ide/
+.metadata/
+.analytics
