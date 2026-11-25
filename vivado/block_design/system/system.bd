@@ -10,8 +10,7 @@
     },
     "design_tree": {
       "processing_system7_0": "",
-      "proc_sys_reset_0": "",
-      "ilconstant_0": ""
+      "proc_sys_reset_0": ""
     },
     "interface_ports": {
       "DDR": {
@@ -1378,9 +1377,6 @@
         "xci_path": "ip\\system_proc_sys_reset_0_0_1\\system_proc_sys_reset_0_0.xci",
         "inst_hier_path": "proc_sys_reset_0",
         "has_run_ip_tcl": "true"
-      },
-      "ilconstant_0": {
-        "vlnv": "xilinx.com:inline_hdl:ilconstant:1.0"
       }
     },
     "interface_nets": {
@@ -1398,12 +1394,6 @@
       }
     },
     "nets": {
-      "ilconstant_0_dout": {
-        "ports": [
-          "ilconstant_0/dout",
-          "proc_sys_reset_0/aux_reset_in"
-        ]
-      },
       "processing_system7_0_FCLK_CLK0": {
         "ports": [
           "processing_system7_0/FCLK_CLK0",
