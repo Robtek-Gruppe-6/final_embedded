@@ -1,3 +1,28 @@
+
+# Default text files
 * text=auto
+
+# HDL files
+*.v text eol=lf
+*.vhd text eol=lf
+*.vhdl text eol=lf
+
+# Constraints and scripts
+*.xdc text eol=lf
 *.tcl text eol=lf
+
+# Software
+*.c text eol=lf
+*.h text eol=lf
+*.cpp text eol=lf
+*.hpp text eol=lf
 *.py text eol=lf
+
+# Documentation
+*.md text eol=lf
+
+# Binary files
+*.bit binary
+*.bin binary
+*.elf binary
+*.xsa binary

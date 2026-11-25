@@ -1,19 +1,54 @@
-# Vivado project (recreated from scripts)
-vivado/project/
+
+# Vivado generated files
+vivado/**/*.runs/
+vivado/**/*.cache/
+vivado/**/*.gen/
+vivado/**/*.hw/
+vivado/**/*.ip_user_files/
+vivado/**/*.sim/
+vivado/**/*.Xil/
+vivado/**/*.jou
+vivado/**/*.log
+vivado/**/*.str
+vivado/**/*.backup/
+vivado/**/*.tmp
+
+# Vitis generated files
+vitis/**/Debug/
+vitis/**/Release/
+vitis/**/build/
+vitis/**/DebugConfig/
+vitis/**/.metadata/
+vitis/**/.Xil/
+
+# Compiled software
+*.elf
+*.o
+*.a
+*.map
+*.lst
+*.d
+
+# General generated files
+*.log
+*.jou
+*.str
+*.tmp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+
+# Vivado generated project
 vivado/build/
 
-# Vivado logs and temp files
+# Vivado temporary files
+.Xil/
 *.jou
 *.log
 *.str
-.Xil/
-webtalk*
-hs_err_pid*
-*.backup.jou
-*.backup.log
-
-# Vitis
-vitis/build/
-_ide/
-.metadata/
-.analytics
+*.wdb
+*.pb
+*.dcp
+*.rpt
+*.xml
