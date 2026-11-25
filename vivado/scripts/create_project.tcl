@@ -60,6 +60,9 @@ if {[llength $xdc_files] > 0} {
     add_files -fileset constrs_1 -norecurse $xdc_files
 }
 
+# Create Zynq block design
+source [file join $vivado_dir scripts create_block_design.tcl]
+
 # Update compile order
 update_compile_order -fileset sources_1
 
