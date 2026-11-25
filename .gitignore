@@ -52,3 +52,10 @@ vivado/build/
 *.dcp
 *.rpt
 *.xml
+
+
+#Python
+*.venv
+*.venv-cnn
+*.venv-snn
+*.venv-snn312
