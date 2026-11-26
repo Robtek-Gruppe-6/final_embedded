@@ -1255,9 +1255,12 @@
             "is_visible": [ { "value": "FALSE" } ],
             "processor_type": [ { "value": "ARM" } ]
           }
+        },
+        "microblaze": {
+          "address_space_refs": "Data"
         }
       }
     }
   },
-  "checksum": "b6a55f95"
+  "checksum": "529ab1fa"
 }
