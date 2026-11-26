@@ -2,7 +2,7 @@
 //Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 //--------------------------------------------------------------------------------
 //Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
-//Date        : Thu Nov 26 11:28:41 2026
+//Date        : Thu Nov 26 11:45:16 2026
 //Host        : ChristofferBJ running 64-bit major release  (build 9200)
 //Command     : generate_target system.bd
 //Design      : system
@@ -236,9 +236,8 @@ module system
   wire bram_writer_0_bram_en;
   wire [3:0]bram_writer_0_bram_we;
   wire clk;
+  wire clk_wiz_clk_out1;
   wire en;
-  wire [0:0]proc_sys_reset_0_peripheral_aresetn;
-  wire processing_system7_0_FCLK_CLK0;
   wire processing_system7_0_FCLK_RESET0_N;
   wire [31:0]processing_system7_0_M_AXI_GP0_ARADDR;
   wire [1:0]processing_system7_0_M_AXI_GP0_ARBURST;
@@ -279,6 +278,7 @@ module system
   wire [3:0]processing_system7_0_M_AXI_GP0_WSTRB;
   wire processing_system7_0_M_AXI_GP0_WVALID;
   wire rst;
+  wire [0:0]rst_clk_wiz_50M_peripheral_aresetn;
   wire [12:0]smartconnect_0_M00_AXI_ARADDR;
   wire [1:0]smartconnect_0_M00_AXI_ARBURST;
   wire [3:0]smartconnect_0_M00_AXI_ARCACHE;
@@ -333,11 +333,11 @@ module system
         .bram_rst_a(axi_bram_ctrl_0_BRAM_PORTA_RST),
         .bram_we_a(axi_bram_ctrl_0_BRAM_PORTA_WE),
         .bram_wrdata_a(axi_bram_ctrl_0_BRAM_PORTA_DIN),
-        .s_axi_aclk(processing_system7_0_FCLK_CLK0),
+        .s_axi_aclk(clk_wiz_clk_out1),
         .s_axi_araddr(smartconnect_0_M00_AXI_ARADDR),
         .s_axi_arburst(smartconnect_0_M00_AXI_ARBURST),
         .s_axi_arcache(smartconnect_0_M00_AXI_ARCACHE),
-        .s_axi_aresetn(proc_sys_reset_0_peripheral_aresetn),
+        .s_axi_aresetn(rst_clk_wiz_50M_peripheral_aresetn),
         .s_axi_arlen(smartconnect_0_M00_AXI_ARLEN),
         .s_axi_arlock(smartconnect_0_M00_AXI_ARLOCK),
         .s_axi_arprot(smartconnect_0_M00_AXI_ARPROT),
@@ -380,16 +380,16 @@ module system
         .rstb(rst),
         .wea(axi_bram_ctrl_0_BRAM_PORTA_WE),
         .web(bram_writer_0_bram_we));
-  system_proc_sys_reset_0_0 proc_sys_reset_0
+  system_proc_sys_reset_0_1 proc_sys_reset_0
        (.aux_reset_in(1'b1),
         .dcm_locked(1'b1),
         .ext_reset_in(processing_system7_0_FCLK_RESET0_N),
         .mb_debug_sys_rst(1'b0),
-        .peripheral_aresetn(proc_sys_reset_0_peripheral_aresetn),
-        .slowest_sync_clk(processing_system7_0_FCLK_CLK0));
+        .peripheral_aresetn(rst_clk_wiz_50M_peripheral_aresetn),
+        .slowest_sync_clk(clk_wiz_clk_out1));
   (* BMM_INFO_PROCESSOR = "arm > system axi_bram_ctrl_0" *) 
   (* KEEP_HIERARCHY = "YES" *) 
-  system_processing_system7_0_0 processing_system7_0
+  system_processing_system7_0_1 processing_system7_0
        (.DDR_Addr(DDR_addr),
         .DDR_BankAddr(DDR_ba),
         .DDR_CAS_n(DDR_cas_n),
@@ -407,10 +407,10 @@ module system
         .DDR_VRN(FIXED_IO_ddr_vrn),
         .DDR_VRP(FIXED_IO_ddr_vrp),
         .DDR_WEB(DDR_we_n),
-        .FCLK_CLK0(processing_system7_0_FCLK_CLK0),
+        .FCLK_CLK0(clk_wiz_clk_out1),
         .FCLK_RESET0_N(processing_system7_0_FCLK_RESET0_N),
         .MIO(FIXED_IO_mio),
-        .M_AXI_GP0_ACLK(processing_system7_0_FCLK_CLK0),
+        .M_AXI_GP0_ACLK(clk_wiz_clk_out1),
         .M_AXI_GP0_ARADDR(processing_system7_0_M_AXI_GP0_ARADDR),
         .M_AXI_GP0_ARBURST(processing_system7_0_M_AXI_GP0_ARBURST),
         .M_AXI_GP0_ARCACHE(processing_system7_0_M_AXI_GP0_ARCACHE),
@@ -452,7 +452,7 @@ module system
         .PS_CLK(FIXED_IO_ps_clk),
         .PS_PORB(FIXED_IO_ps_porb),
         .PS_SRSTB(FIXED_IO_ps_srstb));
-  system_smartconnect_0_0 smartconnect_0
+  system_smartconnect_0_1 smartconnect_0
        (.M00_AXI_araddr(smartconnect_0_M00_AXI_ARADDR),
         .M00_AXI_arburst(smartconnect_0_M00_AXI_ARBURST),
         .M00_AXI_arcache(smartconnect_0_M00_AXI_ARCACHE),
@@ -522,6 +522,6 @@ module system
         .S00_AXI_wready(processing_system7_0_M_AXI_GP0_WREADY),
         .S00_AXI_wstrb(processing_system7_0_M_AXI_GP0_WSTRB),
         .S00_AXI_wvalid(processing_system7_0_M_AXI_GP0_WVALID),
-        .aclk(processing_system7_0_FCLK_CLK0),
-        .aresetn(proc_sys_reset_0_peripheral_aresetn));
+        .aclk(clk_wiz_clk_out1),
+        .aresetn(rst_clk_wiz_50M_peripheral_aresetn));
 endmodule
