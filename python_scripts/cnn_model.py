@@ -39,8 +39,8 @@ NUM_CHANNELS = 6
 
 # Dataset splitting
 TRAIN_SPLIT = 0.70
-VALIDATION_SPLIT = 0.15
-TEST_SPLIT = 0.15
+VALIDATION_SPLIT = 0.30
+TEST_SPLIT = 0.0
 
 # Training
 BATCH_SIZE = 32
@@ -53,6 +53,8 @@ CONV1_KERNEL = 5
 
 CONV2_FILTERS = 16
 CONV2_KERNEL = 3
+
+DROPOUT_RATE = 0.1
 
 #DATA
 # The six sensor channels used as CNN input
@@ -151,28 +153,19 @@ def load_dataset():
 
 
 def split_dataset(X, y):
-    X_train, X_temp, y_train, y_temp = train_test_split(
+    X_train, X_val, y_train, y_val = train_test_split(
         X,
         y,
         train_size=TRAIN_SPLIT,
-        test_size=VALIDATION_SPLIT + TEST_SPLIT,
+        test_size=VALIDATION_SPLIT,
         random_state=42,
         stratify=y
     )
 
-    test_fraction_of_temp = TEST_SPLIT / (VALIDATION_SPLIT + TEST_SPLIT)
-    X_val, X_test, y_val, y_test = train_test_split(
-        X_temp,
-        y_temp,
-        test_size=test_fraction_of_temp,
-        random_state=42,
-        stratify=y_temp
-    )
-
-    return X_train, X_val, X_test, y_train, y_val, y_test
+    return X_train, X_val, y_train, y_val
 
 
-def normalize_data(X_train, X_val, X_test):
+def normalize_data(X_train, X_val):
 
     # Calculate mean and standard deviation from training data only
     mean = np.mean(X_train, axis=(0, 1))
@@ -184,7 +177,6 @@ def normalize_data(X_train, X_val, X_test):
     # Apply the same normalization to all datasets
     X_train = (X_train - mean) / std
     X_val = (X_val - mean) / std
-    X_test = (X_test - mean) / std
 
     # Save normalization parameters for later FPGA use
     np.savez(
@@ -193,7 +185,7 @@ def normalize_data(X_train, X_val, X_test):
         std=std
     )
 
-    return X_train, X_val, X_test
+    return X_train, X_val
 
 
 def augment_training_data(X, y, copies=100, noise_std=0.05, scale_range=(0.6, 1.4)):
@@ -230,6 +222,7 @@ def plot_training_accuracy(history):
     plt.savefig(plot_path, dpi=150)
     plt.close()
     print(f"Training accuracy plot saved to {plot_path}")
+    os.startfile(str(plot_path))
 
 
 
@@ -242,11 +235,14 @@ def build():
    
 			layers.Conv1D(filters = CONV1_FILTERS, kernel_size = CONV1_KERNEL),
 			layers.ReLU(),
+			layers.Dropout(DROPOUT_RATE),
+			
    
 			layers.MaxPooling1D(pool_size = 2),
    
 			layers.Conv1D(filters = CONV2_FILTERS, kernel_size = CONV2_KERNEL),
 			layers.ReLU(),
+			layers.Dropout(DROPOUT_RATE),
    
 			layers.GlobalAveragePooling1D(),
    			layers.Dense(NUM_CLASSES, activation="softmax")
@@ -265,16 +261,15 @@ def main():
     # Load recordings
     X, y = load_dataset()
 
-    # Split before augmentation so validation and test recordings remain unseen.
-    X_train, X_val, X_test, y_train, y_val, y_test = split_dataset(X, y)
+    # Split before augmentation so validation recordings remain unseen.
+    X_train, X_val, y_train, y_val = split_dataset(X, y)
 
     # Normalize sensor data
-    X_train, X_val, X_test = normalize_data(X_train, X_val, X_test)
+    X_train, X_val = normalize_data(X_train, X_val)
     X_train, y_train = augment_training_data(X_train, y_train)
 
     print("Augmented training shape:", X_train.shape)
     print("Validation shape:", X_val.shape)
-    print("Testing shape:", X_test.shape)
 
     # Build CNN
     model = build()
@@ -301,15 +296,10 @@ def main():
         validation_data=(X_val, y_val),
         epochs=EPOCHS,
         batch_size=BATCH_SIZE,
-        callback=[early_stopping]
+        callbacks=[early_stopping]
     )
 
     plot_training_accuracy(history)
-
-    # Evaluate on test data
-    test_loss, test_accuracy = model.evaluate(X_test, y_test)
-
-    print("Test accuracy:", test_accuracy)
 
     # Save model
     #model.save("imu_cnn.keras")
