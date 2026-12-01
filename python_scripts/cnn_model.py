@@ -1,5 +1,6 @@
 import os
 import datetime
+import json
 
 #import IPython
 #import IPython.display
@@ -71,6 +72,7 @@ FEATURE_COLUMNS = [
 def load_dataset():
     X = []
     y = []
+    source_files = []
 
     csv_files = []
     for class_name in CLASS_NAMES:
@@ -158,6 +160,7 @@ def load_dataset():
 
         X.append(resampled_data)
         y.append(class_index)
+        source_files.append(file_path.relative_to(ROOT).as_posix())
 
     print()
     X = np.array(X, dtype=np.float32)
@@ -167,7 +170,7 @@ def load_dataset():
     print("X shape:", X.shape)
     print("y shape:", y.shape)
 
-    return X, y
+    return X, y, source_files
 
 
 def split_dataset(X, y):
@@ -243,7 +246,15 @@ def plot_training_accuracy(history):
     os.startfile(str(plot_path))
 
 
-def save_weights_c_style(model, out_dir: Path, normalization_mean, normalization_std):
+def save_weights_c_style(
+    model,
+    out_dir: Path,
+    normalization_mean,
+    normalization_std,
+    dataset_inputs,
+    dataset_labels,
+    dataset_files
+):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     def write_c_array(path: Path, values):
@@ -270,7 +281,28 @@ def save_weights_c_style(model, out_dir: Path, normalization_mean, normalization
         "\n".join(CLASS_NAMES) + "\n",
         encoding="utf-8"
     )
-    print(f"C-style weights and preprocessing data saved to: {out_dir}")
+    write_c_array(
+        out_dir / "dataset_inputs.txt",
+        dataset_inputs.reshape(len(dataset_inputs), SEQUENCE_LENGTH * NUM_CHANNELS)
+    )
+    (out_dir / "dataset_labels.txt").write_text(
+        "{" + ", ".join(str(int(label)) for label in dataset_labels) + "}",
+        encoding="utf-8"
+    )
+    (out_dir / "dataset_files.txt").write_text(
+        "{\n" + ",\n".join(
+            "    " + json.dumps(file_path) for file_path in dataset_files
+        ) + "\n}",
+        encoding="utf-8"
+    )
+    (out_dir / "dataset_size.txt").write_text(
+        str(len(dataset_labels)),
+        encoding="utf-8"
+    )
+    print(
+        f"C-style weights and {len(dataset_labels)} normalized dataset "
+        f"samples saved to: {out_dir}"
+    )
 
 
 
@@ -307,7 +339,7 @@ def build():
 
 def main():
     # Load recordings
-    X, y = load_dataset()
+    X, y, dataset_files = load_dataset()
 
     # Split before augmentation so validation recordings remain unseen.
     X_train, X_val, y_train, y_val = split_dataset(X, y)
@@ -316,6 +348,9 @@ def main():
     X_train, X_val, normalization_mean, normalization_std = normalize_data(
         X_train, X_val
     )
+    normalized_dataset = (
+        (X - normalization_mean) / normalization_std
+    ).astype(np.float32)
     X_train, y_train = augment_training_data(X_train, y_train)
 
     print("Augmented training shape:", X_train.shape)
@@ -356,7 +391,10 @@ def main():
         model,
         export_dir,
         normalization_mean,
-        normalization_std
+        normalization_std,
+        normalized_dataset,
+        y,
+        dataset_files
     )
 
     # Save model

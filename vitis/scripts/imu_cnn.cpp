@@ -1,9 +1,9 @@
 #include "ap_fixed.h"
 
-typedef ap_fixed<16,6,AP_RND,AP_SAT> data_t;
-typedef ap_fixed<16,6,AP_RND,AP_SAT> weight_t;
-typedef ap_fixed<40,20,AP_RND,AP_SAT> acc_t;
-typedef ap_fixed<32,16,AP_RND,AP_SAT> logit_t;
+typedef ap_fixed<32,12,AP_RND,AP_SAT> data_t;
+typedef ap_fixed<24,8,AP_RND,AP_SAT> weight_t;
+typedef ap_fixed<48,24,AP_RND,AP_SAT> acc_t;
+typedef ap_fixed<40,20,AP_RND,AP_SAT> logit_t;
 
 constexpr int T = 128;
 constexpr int IN_CH = 6;
@@ -19,22 +19,22 @@ constexpr int N_CLASSES = 5;
 // Include the brace-enclosed array initializers exported by cnn_model.py.
 namespace weights {
 static const weight_t CONV1_W[K1][IN_CH][C1] =
-#include "weights_c_style/conv1_weights.txt"
+#include "../../python_scripts/weights_c_style/conv1_weights.txt"
 ;
 static const weight_t CONV1_B[C1] =
-#include "weights_c_style/conv1_bias.txt"
+#include "../../python_scripts/weights_c_style/conv1_bias.txt"
 ;
 static const weight_t CONV2_W[K2][C1][C2] =
-#include "weights_c_style/conv2_weights.txt"
+#include "../../python_scripts/weights_c_style/conv2_weights.txt"
 ;
 static const weight_t CONV2_B[C2] =
-#include "weights_c_style/conv2_bias.txt"
+#include "../../python_scripts/weights_c_style/conv2_bias.txt"
 ;
 static const weight_t CLS_W[C2][N_CLASSES] =
-#include "weights_c_style/classifier_weights.txt"
+#include "../../python_scripts/weights_c_style/classifier_weights.txt"
 ;
 static const weight_t CLS_B[N_CLASSES] =
-#include "weights_c_style/classifier_bias.txt"
+#include "../../python_scripts/weights_c_style/classifier_bias.txt"
 ;
 }
 
