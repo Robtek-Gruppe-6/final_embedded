@@ -24,3 +24,16 @@ To record with Start and Stop buttons instead, run:
 
 Click **Start recording** to create a new CSV file and **Stop recording** to
 finish it. The original `data_reader_uart.py` script is unchanged.
+
+To record with Start and Stop buttons instead, run:
+
+```powershell
+.\.venv-cnn\Scripts\python.exe data_recorder_buttons.py --shape <shape>
+```
+
+Click **Start recording** to create a new CSV file and **Stop recording** to
+finish it. The original `data_reader_uart.py` script is unchanged.
+
+```python
+python generate_data_v3.py --development --assume-100hz --variants 5 --preview
+```
