@@ -18,7 +18,7 @@ from sklearn.model_selection import train_test_split
 
 
 #CONFIG
-ROOT = Path(__file__).resolve().parent / "dataset"
+ROOT = Path(__file__).resolve().parent / "dataset" / "augmented_development_v3"
 
 print(ROOT)
 
@@ -72,12 +72,29 @@ def load_dataset():
     X = []
     y = []
 
-    csv_files = list(ROOT.rglob("*.csv"))
+    csv_files = []
+    for class_name in CLASS_NAMES:
+        class_dir = ROOT / class_name
+        class_files = list(class_dir.rglob("*.csv"))
+        if not class_files:
+            raise ValueError(
+                f"No CSV recordings found for class '{class_name}' in {class_dir}"
+            )
+        csv_files.extend(class_files)
 
     if not csv_files:
         raise ValueError(f"No CSV files found in {ROOT}")
 
-    for file_path in csv_files:
+    total_files = len(csv_files)
+    print(f"Loading {total_files} recordings from {ROOT}...")
+
+    for index, file_path in enumerate(csv_files, start=1):
+        relative_path = file_path.relative_to(ROOT)
+        print(
+            f"\rLoading recording {index}/{total_files}: {relative_path}",
+            end="",
+            flush=True
+        )
 
         # Read CSV
         df = pd.read_csv(file_path)
@@ -142,6 +159,7 @@ def load_dataset():
         X.append(resampled_data)
         y.append(class_index)
 
+    print()
     X = np.array(X, dtype=np.float32)
     y = np.array(y, dtype=np.int64)
 
