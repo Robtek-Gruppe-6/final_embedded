@@ -2,7 +2,7 @@
 //Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 //--------------------------------------------------------------------------------
 //Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
-//Date        : Thu Nov 26 11:45:16 2026
+//Date        : Tue Dec  1 16:15:49 2026
 //Host        : ChristofferBJ running 64-bit major release  (build 9200)
 //Command     : generate_target system.bd
 //Design      : system
@@ -238,6 +238,23 @@ module system
   wire clk;
   wire clk_wiz_clk_out1;
   wire en;
+  wire [63:0]imu_cnn_0_m_axi_gmem_ARADDR;
+  wire [1:0]imu_cnn_0_m_axi_gmem_ARBURST;
+  wire [3:0]imu_cnn_0_m_axi_gmem_ARCACHE;
+  wire [0:0]imu_cnn_0_m_axi_gmem_ARID;
+  wire [7:0]imu_cnn_0_m_axi_gmem_ARLEN;
+  wire [1:0]imu_cnn_0_m_axi_gmem_ARLOCK;
+  wire [2:0]imu_cnn_0_m_axi_gmem_ARPROT;
+  wire [3:0]imu_cnn_0_m_axi_gmem_ARQOS;
+  wire imu_cnn_0_m_axi_gmem_ARREADY;
+  wire [2:0]imu_cnn_0_m_axi_gmem_ARSIZE;
+  wire imu_cnn_0_m_axi_gmem_ARVALID;
+  wire [31:0]imu_cnn_0_m_axi_gmem_RDATA;
+  wire [0:0]imu_cnn_0_m_axi_gmem_RID;
+  wire imu_cnn_0_m_axi_gmem_RLAST;
+  wire imu_cnn_0_m_axi_gmem_RREADY;
+  wire [1:0]imu_cnn_0_m_axi_gmem_RRESP;
+  wire imu_cnn_0_m_axi_gmem_RVALID;
   wire processing_system7_0_FCLK_RESET0_N;
   wire [31:0]processing_system7_0_M_AXI_GP0_ARADDR;
   wire [1:0]processing_system7_0_M_AXI_GP0_ARBURST;
@@ -310,6 +327,56 @@ module system
   wire smartconnect_0_M00_AXI_WREADY;
   wire [3:0]smartconnect_0_M00_AXI_WSTRB;
   wire smartconnect_0_M00_AXI_WVALID;
+  wire [6:0]smartconnect_0_M01_AXI_ARADDR;
+  wire smartconnect_0_M01_AXI_ARREADY;
+  wire smartconnect_0_M01_AXI_ARVALID;
+  wire [6:0]smartconnect_0_M01_AXI_AWADDR;
+  wire smartconnect_0_M01_AXI_AWREADY;
+  wire smartconnect_0_M01_AXI_AWVALID;
+  wire smartconnect_0_M01_AXI_BREADY;
+  wire [1:0]smartconnect_0_M01_AXI_BRESP;
+  wire smartconnect_0_M01_AXI_BVALID;
+  wire [31:0]smartconnect_0_M01_AXI_RDATA;
+  wire smartconnect_0_M01_AXI_RREADY;
+  wire [1:0]smartconnect_0_M01_AXI_RRESP;
+  wire smartconnect_0_M01_AXI_RVALID;
+  wire [31:0]smartconnect_0_M01_AXI_WDATA;
+  wire smartconnect_0_M01_AXI_WREADY;
+  wire [3:0]smartconnect_0_M01_AXI_WSTRB;
+  wire smartconnect_0_M01_AXI_WVALID;
+  wire [31:0]smartconnect_0_M02_AXI_ARADDR;
+  wire [1:0]smartconnect_0_M02_AXI_ARBURST;
+  wire [3:0]smartconnect_0_M02_AXI_ARCACHE;
+  wire [3:0]smartconnect_0_M02_AXI_ARLEN;
+  wire [1:0]smartconnect_0_M02_AXI_ARLOCK;
+  wire [2:0]smartconnect_0_M02_AXI_ARPROT;
+  wire [3:0]smartconnect_0_M02_AXI_ARQOS;
+  wire smartconnect_0_M02_AXI_ARREADY;
+  wire [2:0]smartconnect_0_M02_AXI_ARSIZE;
+  wire smartconnect_0_M02_AXI_ARVALID;
+  wire [31:0]smartconnect_0_M02_AXI_AWADDR;
+  wire [1:0]smartconnect_0_M02_AXI_AWBURST;
+  wire [3:0]smartconnect_0_M02_AXI_AWCACHE;
+  wire [3:0]smartconnect_0_M02_AXI_AWLEN;
+  wire [1:0]smartconnect_0_M02_AXI_AWLOCK;
+  wire [2:0]smartconnect_0_M02_AXI_AWPROT;
+  wire [3:0]smartconnect_0_M02_AXI_AWQOS;
+  wire smartconnect_0_M02_AXI_AWREADY;
+  wire [2:0]smartconnect_0_M02_AXI_AWSIZE;
+  wire smartconnect_0_M02_AXI_AWVALID;
+  wire smartconnect_0_M02_AXI_BREADY;
+  wire [1:0]smartconnect_0_M02_AXI_BRESP;
+  wire smartconnect_0_M02_AXI_BVALID;
+  wire [63:0]smartconnect_0_M02_AXI_RDATA;
+  wire smartconnect_0_M02_AXI_RLAST;
+  wire smartconnect_0_M02_AXI_RREADY;
+  wire [1:0]smartconnect_0_M02_AXI_RRESP;
+  wire smartconnect_0_M02_AXI_RVALID;
+  wire [63:0]smartconnect_0_M02_AXI_WDATA;
+  wire smartconnect_0_M02_AXI_WLAST;
+  wire smartconnect_0_M02_AXI_WREADY;
+  wire [7:0]smartconnect_0_M02_AXI_WSTRB;
+  wire smartconnect_0_M02_AXI_WVALID;
 
   IMU_to_Bram_imp_78XLB6 IMU_to_Bram
        (.CS(CS),
@@ -380,6 +447,48 @@ module system
         .rstb(rst),
         .wea(axi_bram_ctrl_0_BRAM_PORTA_WE),
         .web(bram_writer_0_bram_we));
+  system_imu_cnn_0_0 imu_cnn_0
+       (.ap_clk(clk_wiz_clk_out1),
+        .ap_rst_n(rst_clk_wiz_50M_peripheral_aresetn),
+        .m_axi_gmem_ARADDR(imu_cnn_0_m_axi_gmem_ARADDR),
+        .m_axi_gmem_ARBURST(imu_cnn_0_m_axi_gmem_ARBURST),
+        .m_axi_gmem_ARCACHE(imu_cnn_0_m_axi_gmem_ARCACHE),
+        .m_axi_gmem_ARID(imu_cnn_0_m_axi_gmem_ARID),
+        .m_axi_gmem_ARLEN(imu_cnn_0_m_axi_gmem_ARLEN),
+        .m_axi_gmem_ARLOCK(imu_cnn_0_m_axi_gmem_ARLOCK),
+        .m_axi_gmem_ARPROT(imu_cnn_0_m_axi_gmem_ARPROT),
+        .m_axi_gmem_ARQOS(imu_cnn_0_m_axi_gmem_ARQOS),
+        .m_axi_gmem_ARREADY(imu_cnn_0_m_axi_gmem_ARREADY),
+        .m_axi_gmem_ARSIZE(imu_cnn_0_m_axi_gmem_ARSIZE),
+        .m_axi_gmem_ARVALID(imu_cnn_0_m_axi_gmem_ARVALID),
+        .m_axi_gmem_AWREADY(1'b0),
+        .m_axi_gmem_BID(1'b0),
+        .m_axi_gmem_BRESP({1'b0,1'b0}),
+        .m_axi_gmem_BVALID(1'b0),
+        .m_axi_gmem_RDATA(imu_cnn_0_m_axi_gmem_RDATA),
+        .m_axi_gmem_RID(imu_cnn_0_m_axi_gmem_RID),
+        .m_axi_gmem_RLAST(imu_cnn_0_m_axi_gmem_RLAST),
+        .m_axi_gmem_RREADY(imu_cnn_0_m_axi_gmem_RREADY),
+        .m_axi_gmem_RRESP(imu_cnn_0_m_axi_gmem_RRESP),
+        .m_axi_gmem_RVALID(imu_cnn_0_m_axi_gmem_RVALID),
+        .m_axi_gmem_WREADY(1'b0),
+        .s_axi_control_ARADDR(smartconnect_0_M01_AXI_ARADDR),
+        .s_axi_control_ARREADY(smartconnect_0_M01_AXI_ARREADY),
+        .s_axi_control_ARVALID(smartconnect_0_M01_AXI_ARVALID),
+        .s_axi_control_AWADDR(smartconnect_0_M01_AXI_AWADDR),
+        .s_axi_control_AWREADY(smartconnect_0_M01_AXI_AWREADY),
+        .s_axi_control_AWVALID(smartconnect_0_M01_AXI_AWVALID),
+        .s_axi_control_BREADY(smartconnect_0_M01_AXI_BREADY),
+        .s_axi_control_BRESP(smartconnect_0_M01_AXI_BRESP),
+        .s_axi_control_BVALID(smartconnect_0_M01_AXI_BVALID),
+        .s_axi_control_RDATA(smartconnect_0_M01_AXI_RDATA),
+        .s_axi_control_RREADY(smartconnect_0_M01_AXI_RREADY),
+        .s_axi_control_RRESP(smartconnect_0_M01_AXI_RRESP),
+        .s_axi_control_RVALID(smartconnect_0_M01_AXI_RVALID),
+        .s_axi_control_WDATA(smartconnect_0_M01_AXI_WDATA),
+        .s_axi_control_WREADY(smartconnect_0_M01_AXI_WREADY),
+        .s_axi_control_WSTRB(smartconnect_0_M01_AXI_WSTRB),
+        .s_axi_control_WVALID(smartconnect_0_M01_AXI_WVALID));
   system_proc_sys_reset_0_1 proc_sys_reset_0
        (.aux_reset_in(1'b1),
         .dcm_locked(1'b1),
@@ -451,7 +560,47 @@ module system
         .M_AXI_GP0_WVALID(processing_system7_0_M_AXI_GP0_WVALID),
         .PS_CLK(FIXED_IO_ps_clk),
         .PS_PORB(FIXED_IO_ps_porb),
-        .PS_SRSTB(FIXED_IO_ps_srstb));
+        .PS_SRSTB(FIXED_IO_ps_srstb),
+        .S_AXI_HP0_ACLK(clk_wiz_clk_out1),
+        .S_AXI_HP0_ARADDR(smartconnect_0_M02_AXI_ARADDR),
+        .S_AXI_HP0_ARBURST(smartconnect_0_M02_AXI_ARBURST),
+        .S_AXI_HP0_ARCACHE(smartconnect_0_M02_AXI_ARCACHE),
+        .S_AXI_HP0_ARID({1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}),
+        .S_AXI_HP0_ARLEN(smartconnect_0_M02_AXI_ARLEN),
+        .S_AXI_HP0_ARLOCK(smartconnect_0_M02_AXI_ARLOCK),
+        .S_AXI_HP0_ARPROT(smartconnect_0_M02_AXI_ARPROT),
+        .S_AXI_HP0_ARQOS(smartconnect_0_M02_AXI_ARQOS),
+        .S_AXI_HP0_ARREADY(smartconnect_0_M02_AXI_ARREADY),
+        .S_AXI_HP0_ARSIZE(smartconnect_0_M02_AXI_ARSIZE),
+        .S_AXI_HP0_ARVALID(smartconnect_0_M02_AXI_ARVALID),
+        .S_AXI_HP0_AWADDR(smartconnect_0_M02_AXI_AWADDR),
+        .S_AXI_HP0_AWBURST(smartconnect_0_M02_AXI_AWBURST),
+        .S_AXI_HP0_AWCACHE(smartconnect_0_M02_AXI_AWCACHE),
+        .S_AXI_HP0_AWID({1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}),
+        .S_AXI_HP0_AWLEN(smartconnect_0_M02_AXI_AWLEN),
+        .S_AXI_HP0_AWLOCK(smartconnect_0_M02_AXI_AWLOCK),
+        .S_AXI_HP0_AWPROT(smartconnect_0_M02_AXI_AWPROT),
+        .S_AXI_HP0_AWQOS(smartconnect_0_M02_AXI_AWQOS),
+        .S_AXI_HP0_AWREADY(smartconnect_0_M02_AXI_AWREADY),
+        .S_AXI_HP0_AWSIZE(smartconnect_0_M02_AXI_AWSIZE),
+        .S_AXI_HP0_AWVALID(smartconnect_0_M02_AXI_AWVALID),
+        .S_AXI_HP0_BREADY(smartconnect_0_M02_AXI_BREADY),
+        .S_AXI_HP0_BRESP(smartconnect_0_M02_AXI_BRESP),
+        .S_AXI_HP0_BVALID(smartconnect_0_M02_AXI_BVALID),
+        .S_AXI_HP0_RDATA(smartconnect_0_M02_AXI_RDATA),
+        .S_AXI_HP0_RDISSUECAP1_EN(1'b0),
+        .S_AXI_HP0_RLAST(smartconnect_0_M02_AXI_RLAST),
+        .S_AXI_HP0_RREADY(smartconnect_0_M02_AXI_RREADY),
+        .S_AXI_HP0_RRESP(smartconnect_0_M02_AXI_RRESP),
+        .S_AXI_HP0_RVALID(smartconnect_0_M02_AXI_RVALID),
+        .S_AXI_HP0_WDATA(smartconnect_0_M02_AXI_WDATA),
+        .S_AXI_HP0_WID({1'b0,1'b0,1'b0,1'b0,1'b0,1'b0}),
+        .S_AXI_HP0_WLAST(smartconnect_0_M02_AXI_WLAST),
+        .S_AXI_HP0_WREADY(smartconnect_0_M02_AXI_WREADY),
+        .S_AXI_HP0_WRISSUECAP1_EN(1'b0),
+        .S_AXI_HP0_WSTRB(smartconnect_0_M02_AXI_WSTRB),
+        .S_AXI_HP0_WVALID(smartconnect_0_M02_AXI_WVALID),
+        .USB0_VBUS_PWRFAULT(1'b0));
   system_smartconnect_0_1 smartconnect_0
        (.M00_AXI_araddr(smartconnect_0_M00_AXI_ARADDR),
         .M00_AXI_arburst(smartconnect_0_M00_AXI_ARBURST),
@@ -484,6 +633,56 @@ module system
         .M00_AXI_wready(smartconnect_0_M00_AXI_WREADY),
         .M00_AXI_wstrb(smartconnect_0_M00_AXI_WSTRB),
         .M00_AXI_wvalid(smartconnect_0_M00_AXI_WVALID),
+        .M01_AXI_araddr(smartconnect_0_M01_AXI_ARADDR),
+        .M01_AXI_arready(smartconnect_0_M01_AXI_ARREADY),
+        .M01_AXI_arvalid(smartconnect_0_M01_AXI_ARVALID),
+        .M01_AXI_awaddr(smartconnect_0_M01_AXI_AWADDR),
+        .M01_AXI_awready(smartconnect_0_M01_AXI_AWREADY),
+        .M01_AXI_awvalid(smartconnect_0_M01_AXI_AWVALID),
+        .M01_AXI_bready(smartconnect_0_M01_AXI_BREADY),
+        .M01_AXI_bresp(smartconnect_0_M01_AXI_BRESP),
+        .M01_AXI_bvalid(smartconnect_0_M01_AXI_BVALID),
+        .M01_AXI_rdata(smartconnect_0_M01_AXI_RDATA),
+        .M01_AXI_rready(smartconnect_0_M01_AXI_RREADY),
+        .M01_AXI_rresp(smartconnect_0_M01_AXI_RRESP),
+        .M01_AXI_rvalid(smartconnect_0_M01_AXI_RVALID),
+        .M01_AXI_wdata(smartconnect_0_M01_AXI_WDATA),
+        .M01_AXI_wready(smartconnect_0_M01_AXI_WREADY),
+        .M01_AXI_wstrb(smartconnect_0_M01_AXI_WSTRB),
+        .M01_AXI_wvalid(smartconnect_0_M01_AXI_WVALID),
+        .M02_AXI_araddr(smartconnect_0_M02_AXI_ARADDR),
+        .M02_AXI_arburst(smartconnect_0_M02_AXI_ARBURST),
+        .M02_AXI_arcache(smartconnect_0_M02_AXI_ARCACHE),
+        .M02_AXI_arlen(smartconnect_0_M02_AXI_ARLEN),
+        .M02_AXI_arlock(smartconnect_0_M02_AXI_ARLOCK),
+        .M02_AXI_arprot(smartconnect_0_M02_AXI_ARPROT),
+        .M02_AXI_arqos(smartconnect_0_M02_AXI_ARQOS),
+        .M02_AXI_arready(smartconnect_0_M02_AXI_ARREADY),
+        .M02_AXI_arsize(smartconnect_0_M02_AXI_ARSIZE),
+        .M02_AXI_arvalid(smartconnect_0_M02_AXI_ARVALID),
+        .M02_AXI_awaddr(smartconnect_0_M02_AXI_AWADDR),
+        .M02_AXI_awburst(smartconnect_0_M02_AXI_AWBURST),
+        .M02_AXI_awcache(smartconnect_0_M02_AXI_AWCACHE),
+        .M02_AXI_awlen(smartconnect_0_M02_AXI_AWLEN),
+        .M02_AXI_awlock(smartconnect_0_M02_AXI_AWLOCK),
+        .M02_AXI_awprot(smartconnect_0_M02_AXI_AWPROT),
+        .M02_AXI_awqos(smartconnect_0_M02_AXI_AWQOS),
+        .M02_AXI_awready(smartconnect_0_M02_AXI_AWREADY),
+        .M02_AXI_awsize(smartconnect_0_M02_AXI_AWSIZE),
+        .M02_AXI_awvalid(smartconnect_0_M02_AXI_AWVALID),
+        .M02_AXI_bready(smartconnect_0_M02_AXI_BREADY),
+        .M02_AXI_bresp(smartconnect_0_M02_AXI_BRESP),
+        .M02_AXI_bvalid(smartconnect_0_M02_AXI_BVALID),
+        .M02_AXI_rdata(smartconnect_0_M02_AXI_RDATA),
+        .M02_AXI_rlast(smartconnect_0_M02_AXI_RLAST),
+        .M02_AXI_rready(smartconnect_0_M02_AXI_RREADY),
+        .M02_AXI_rresp(smartconnect_0_M02_AXI_RRESP),
+        .M02_AXI_rvalid(smartconnect_0_M02_AXI_RVALID),
+        .M02_AXI_wdata(smartconnect_0_M02_AXI_WDATA),
+        .M02_AXI_wlast(smartconnect_0_M02_AXI_WLAST),
+        .M02_AXI_wready(smartconnect_0_M02_AXI_WREADY),
+        .M02_AXI_wstrb(smartconnect_0_M02_AXI_WSTRB),
+        .M02_AXI_wvalid(smartconnect_0_M02_AXI_WVALID),
         .S00_AXI_araddr(processing_system7_0_M_AXI_GP0_ARADDR),
         .S00_AXI_arburst(processing_system7_0_M_AXI_GP0_ARBURST),
         .S00_AXI_arcache(processing_system7_0_M_AXI_GP0_ARCACHE),
@@ -522,6 +721,23 @@ module system
         .S00_AXI_wready(processing_system7_0_M_AXI_GP0_WREADY),
         .S00_AXI_wstrb(processing_system7_0_M_AXI_GP0_WSTRB),
         .S00_AXI_wvalid(processing_system7_0_M_AXI_GP0_WVALID),
+        .S01_AXI_araddr(imu_cnn_0_m_axi_gmem_ARADDR),
+        .S01_AXI_arburst(imu_cnn_0_m_axi_gmem_ARBURST),
+        .S01_AXI_arcache(imu_cnn_0_m_axi_gmem_ARCACHE),
+        .S01_AXI_arid(imu_cnn_0_m_axi_gmem_ARID),
+        .S01_AXI_arlen(imu_cnn_0_m_axi_gmem_ARLEN),
+        .S01_AXI_arlock(imu_cnn_0_m_axi_gmem_ARLOCK[0]),
+        .S01_AXI_arprot(imu_cnn_0_m_axi_gmem_ARPROT),
+        .S01_AXI_arqos(imu_cnn_0_m_axi_gmem_ARQOS),
+        .S01_AXI_arready(imu_cnn_0_m_axi_gmem_ARREADY),
+        .S01_AXI_arsize(imu_cnn_0_m_axi_gmem_ARSIZE),
+        .S01_AXI_arvalid(imu_cnn_0_m_axi_gmem_ARVALID),
+        .S01_AXI_rdata(imu_cnn_0_m_axi_gmem_RDATA),
+        .S01_AXI_rid(imu_cnn_0_m_axi_gmem_RID),
+        .S01_AXI_rlast(imu_cnn_0_m_axi_gmem_RLAST),
+        .S01_AXI_rready(imu_cnn_0_m_axi_gmem_RREADY),
+        .S01_AXI_rresp(imu_cnn_0_m_axi_gmem_RRESP),
+        .S01_AXI_rvalid(imu_cnn_0_m_axi_gmem_RVALID),
         .aclk(clk_wiz_clk_out1),
         .aresetn(rst_clk_wiz_50M_peripheral_aresetn));
 endmodule

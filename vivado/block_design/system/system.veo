@@ -54,13 +54,6 @@
 
 // INST_TAG     ------ Begin cut for INSTANTIATION Template ------
 system your_instance_name (
-  .MISO(MISO), // input wire MISO
-  .MOSI(MOSI), // output wire MOSI
-  .SCLK(SCLK), // output wire SCLK
-  .CS(CS), // output wire CS
-  .en(en), // input wire en
-  .rst(rst), // input wire rst
-  .clk(clk), // input wire clk
   .DDR_cas_n(DDR_cas_n), // inout wire DDR_cas_n
   .DDR_cke(DDR_cke), // inout wire DDR_cke
   .DDR_ck_n(DDR_ck_n), // inout wire DDR_ck_n
@@ -81,7 +74,14 @@ system your_instance_name (
   .FIXED_IO_ddr_vrp(FIXED_IO_ddr_vrp), // inout wire FIXED_IO_ddr_vrp
   .FIXED_IO_ps_srstb(FIXED_IO_ps_srstb), // inout wire FIXED_IO_ps_srstb
   .FIXED_IO_ps_clk(FIXED_IO_ps_clk), // inout wire FIXED_IO_ps_clk
-  .FIXED_IO_ps_porb(FIXED_IO_ps_porb) // inout wire FIXED_IO_ps_porb
+  .FIXED_IO_ps_porb(FIXED_IO_ps_porb), // inout wire FIXED_IO_ps_porb
+  .MISO(MISO), // input wire MISO
+  .MOSI(MOSI), // output wire MOSI
+  .SCLK(SCLK), // output wire SCLK
+  .CS(CS), // output wire CS
+  .en(en), // input wire en
+  .rst(rst), // input wire rst
+  .clk(clk) // input wire clk
 );
 // INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 

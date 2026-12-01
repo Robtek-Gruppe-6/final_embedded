@@ -54,20 +54,6 @@
 
 module system_sv (
   (* X_INTERFACE_IGNORE = "true" *)
-  input wire MISO,
-  (* X_INTERFACE_IGNORE = "true" *)
-  output wire MOSI,
-  (* X_INTERFACE_IGNORE = "true" *)
-  output wire SCLK,
-  (* X_INTERFACE_IGNORE = "true" *)
-  output wire CS,
-  (* X_INTERFACE_IGNORE = "true" *)
-  input wire en,
-  (* X_INTERFACE_IGNORE = "true" *)
-  input wire rst,
-  (* X_INTERFACE_IGNORE = "true" *)
-  input wire clk,
-  (* X_INTERFACE_IGNORE = "true" *)
   inout wire DDR_cas_n,
   (* X_INTERFACE_IGNORE = "true" *)
   inout wire DDR_cke,
@@ -108,17 +94,24 @@ module system_sv (
   (* X_INTERFACE_IGNORE = "true" *)
   inout wire FIXED_IO_ps_clk,
   (* X_INTERFACE_IGNORE = "true" *)
-  inout wire FIXED_IO_ps_porb
+  inout wire FIXED_IO_ps_porb,
+  (* X_INTERFACE_IGNORE = "true" *)
+  input wire MISO,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire MOSI,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire SCLK,
+  (* X_INTERFACE_IGNORE = "true" *)
+  output wire CS,
+  (* X_INTERFACE_IGNORE = "true" *)
+  input wire en,
+  (* X_INTERFACE_IGNORE = "true" *)
+  input wire rst,
+  (* X_INTERFACE_IGNORE = "true" *)
+  input wire clk
 );
 
   system inst (
-    .MISO(MISO),
-    .MOSI(MOSI),
-    .SCLK(SCLK),
-    .CS(CS),
-    .en(en),
-    .rst(rst),
-    .clk(clk),
     .DDR_cas_n(DDR_cas_n),
     .DDR_cke(DDR_cke),
     .DDR_ck_n(DDR_ck_n),
@@ -139,7 +132,14 @@ module system_sv (
     .FIXED_IO_ddr_vrp(FIXED_IO_ddr_vrp),
     .FIXED_IO_ps_srstb(FIXED_IO_ps_srstb),
     .FIXED_IO_ps_clk(FIXED_IO_ps_clk),
-    .FIXED_IO_ps_porb(FIXED_IO_ps_porb)
+    .FIXED_IO_ps_porb(FIXED_IO_ps_porb),
+    .MISO(MISO),
+    .MOSI(MOSI),
+    .SCLK(SCLK),
+    .CS(CS),
+    .en(en),
+    .rst(rst),
+    .clk(clk)
   );
 
 endmodule

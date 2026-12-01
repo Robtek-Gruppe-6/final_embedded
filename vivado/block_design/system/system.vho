@@ -53,13 +53,6 @@
 -- COMP_TAG     ------ Begin cut for COMPONENT Declaration ------
 COMPONENT system
   PORT (
-    MISO : IN STD_LOGIC;
-    MOSI : OUT STD_LOGIC;
-    SCLK : OUT STD_LOGIC;
-    CS : OUT STD_LOGIC;
-    en : IN STD_LOGIC;
-    rst : IN STD_LOGIC;
-    clk : IN STD_LOGIC;
     DDR_cas_n : INOUT STD_LOGIC;
     DDR_cke : INOUT STD_LOGIC;
     DDR_ck_n : INOUT STD_LOGIC;
@@ -80,7 +73,14 @@ COMPONENT system
     FIXED_IO_ddr_vrp : INOUT STD_LOGIC;
     FIXED_IO_ps_srstb : INOUT STD_LOGIC;
     FIXED_IO_ps_clk : INOUT STD_LOGIC;
-    FIXED_IO_ps_porb : INOUT STD_LOGIC
+    FIXED_IO_ps_porb : INOUT STD_LOGIC;
+    MISO : IN STD_LOGIC;
+    MOSI : OUT STD_LOGIC;
+    SCLK : OUT STD_LOGIC;
+    CS : OUT STD_LOGIC;
+    en : IN STD_LOGIC;
+    rst : IN STD_LOGIC;
+    clk : IN STD_LOGIC
   );
 END COMPONENT;
 -- COMP_TAG_END ------  End cut for COMPONENT Declaration  ------
@@ -91,13 +91,6 @@ END COMPONENT;
 -- INST_TAG     ------ Begin cut for INSTANTIATION Template ------
 your_instance_name : system
   PORT MAP (
-    MISO => MISO,
-    MOSI => MOSI,
-    SCLK => SCLK,
-    CS => CS,
-    en => en,
-    rst => rst,
-    clk => clk,
     DDR_cas_n => DDR_cas_n,
     DDR_cke => DDR_cke,
     DDR_ck_n => DDR_ck_n,
@@ -118,7 +111,14 @@ your_instance_name : system
     FIXED_IO_ddr_vrp => FIXED_IO_ddr_vrp,
     FIXED_IO_ps_srstb => FIXED_IO_ps_srstb,
     FIXED_IO_ps_clk => FIXED_IO_ps_clk,
-    FIXED_IO_ps_porb => FIXED_IO_ps_porb
+    FIXED_IO_ps_porb => FIXED_IO_ps_porb,
+    MISO => MISO,
+    MOSI => MOSI,
+    SCLK => SCLK,
+    CS => CS,
+    en => en,
+    rst => rst,
+    clk => clk
   );
 -- INST_TAG_END ------  End cut for INSTANTIATION Template  ------
 
