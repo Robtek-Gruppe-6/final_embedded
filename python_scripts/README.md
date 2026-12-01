@@ -5,7 +5,7 @@ py -3.13 -m venv .venv-cnn
 py -3.12 -m venv .venv-snn
 
 .\.venv-cnn\Scripts\python.exe -m pip install -r .\requirements_cnn.txt
-.\.venv-snn\Scripts\python.exe -m pip install -r .\requirements_snn.
+.\.venv-snn\Scripts\python.exe -m pip install -r .\requirements_snn.txt
 ```
 
 To run the data reader script:
