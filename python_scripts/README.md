@@ -10,8 +10,17 @@ py -3.12 -m venv .venv-snn
 
 To run the data reader script:
 
-```python
-python data_reader_uart.py --shape <shape>
+```powershell
+.\.venv-cnn\Scripts\python.exe data_reader_uart.py --shape <shape>
 ```
 
 shape can be circle, triangle, square, stroke, or idle.
+
+To record with Start and Stop buttons instead, run:
+
+```powershell
+.\.venv-cnn\Scripts\python.exe data_recorder_buttons.py --shape <shape>
+```
+
+Click **Start recording** to create a new CSV file and **Stop recording** to
+finish it. The original `data_reader_uart.py` script is unchanged.
