@@ -1,4 +1,3 @@
-import os
 import datetime
 import json
 
@@ -14,6 +13,7 @@ from tensorflow.keras import Sequential, layers
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit
 from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.utils.class_weight import compute_class_weight  # CHANGED: new import
 
 
 
@@ -27,16 +27,16 @@ print(ROOT)
 NUM_CLASSES = 5
 
 CLASS_NAMES = [
-	"circle",
-	"idle",
-  	"square",
-  	"stroke",
-  	"triangle"
+    "circle",
+    "idle",
+    "square",
+    "stroke",
+    "triangle"
 ]
 
 # IMU configuration
 SAMPLING_RATE = 100
-SEQUENCE_LENGTH = 128
+SEQUENCE_LENGTH = 384
 NUM_CHANNELS = 6
 
 # Dataset splitting
@@ -46,7 +46,7 @@ TEST_SPLIT = 0.15
 
 # Training
 BATCH_SIZE = 32
-EPOCHS = 50
+EPOCHS = 25
 LEARNING_RATE = 0.001
 
 # CNN architecture
@@ -54,12 +54,34 @@ CONV1_FILTERS = 8
 CONV1_KERNEL = 5
 
 CONV2_FILTERS = 16
-CONV2_KERNEL = 3
+CONV2_KERNEL = 5   
+
+CONV3_FILTERS = 16  
+CONV3_KERNEL = 5    
+
+# CHANGED: pooling after each conv block (more time context before the classifier)
+POOL1_SIZE = 4
+POOL2_SIZE = 4
+POOL3_SIZE = 2
 
 DROPOUT_RATE = 0.2
 
 WINDOW_SIZE = SEQUENCE_LENGTH
 WINDOW_STRIDE = 10
+
+# CHANGED: new settings
+# Channels whose per-window mean is removed before normalization
+# (0, 1, 2) = accelerometer only. Use () to disable.
+# The FPGA must do the same: subtract the window's own mean on these channels,
+# then apply the normalization mean/std.
+DETREND_CHANNELS = (0, 1, 2)
+
+# Training-set augmentation (time shift + time warp + per-channel gain + noise)
+AUGMENT_COPIES = 2           # 0 disables
+AUGMENT_MAX_SHIFT = 32       # samples, +/-
+AUGMENT_WARP_RANGE = (0.8, 1.25)
+AUGMENT_SCALE_RANGE = (0.8, 1.2)
+AUGMENT_NOISE_STD = 0.03
 
 #DATA
 # The six sensor channels used as CNN input
@@ -279,6 +301,18 @@ def load_dataset():
     return X, y, source_files, source_groups
 
 
+# CHANGED: new function
+def remove_window_mean(X):
+    # Subtract each window's own per-channel mean on DETREND_CHANNELS.
+    # Removes gravity / device-orientation offset from the accelerometer.
+    if not DETREND_CHANNELS:
+        return X
+    X = X.copy()
+    channels = list(DETREND_CHANNELS)
+    X[:, :, channels] -= X[:, :, channels].mean(axis=1, keepdims=True)
+    return X
+
+
 def split_dataset(X, y, source_groups):
 
     if not np.isclose(
@@ -366,19 +400,42 @@ def normalize_data(X_train, X_val, X_test):
     return X_train, X_val, X_test, mean, std
 
 
-def augment_training_data(X, y, copies=100, noise_std=0.05, scale_range=(0.6, 1.4)):
+# CHANGED: body replaced (time shift + time warp + per-channel gain + noise);
+# it is now actually called from main(), on the normalized training set only.
+def augment_training_data(X, y):
+    if AUGMENT_COPIES <= 0:
+        return X, y
+
     rng = np.random.default_rng(42)
+    n, length, channels = X.shape
+    base = np.arange(length, dtype=np.float32)[None, :]
+    rows = np.arange(n)[:, None]
+
     augmented_X = [X]
     augmented_y = [y]
 
-    for _ in range(copies):
-        scale = rng.uniform(
-            scale_range[0],
-            scale_range[1],
-            size=(X.shape[0], 1, 1)
+    for _ in range(AUGMENT_COPIES):
+        speed = rng.uniform(*AUGMENT_WARP_RANGE, size=(n, 1)).astype(np.float32)
+        shift = rng.uniform(
+            -AUGMENT_MAX_SHIFT, AUGMENT_MAX_SHIFT, size=(n, 1)
         ).astype(np.float32)
-        noise = rng.normal(0.0, noise_std, size=X.shape).astype(np.float32)
-        augmented_X.append(X * scale + noise)
+
+        pos = (base - length / 2) * speed + length / 2 + shift
+        pos = np.clip(pos, 0, length - 1)
+        lo = np.floor(pos).astype(np.int64)
+        hi = np.minimum(lo + 1, length - 1)
+        frac = (pos - lo).astype(np.float32)[:, :, None]
+
+        warped = X[rows, lo] * (1.0 - frac) + X[rows, hi] * frac
+
+        gain = rng.uniform(
+            AUGMENT_SCALE_RANGE[0],
+            AUGMENT_SCALE_RANGE[1],
+            size=(n, 1, channels)
+        ).astype(np.float32)
+        noise = rng.normal(0.0, AUGMENT_NOISE_STD, size=X.shape).astype(np.float32)
+
+        augmented_X.append((warped * gain + noise).astype(np.float32))
         augmented_y.append(y)
 
     return np.concatenate(augmented_X, axis=0), np.concatenate(augmented_y, axis=0)
@@ -396,11 +453,26 @@ def plot_training_accuracy(history):
     plt.legend()
     plt.grid(True)
     plt.tight_layout()
-    plot_path = Path(__file__).resolve().parent / "training_accuracy.png"
-    plt.savefig(plot_path, dpi=150)
-    plt.close()
+    run_stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    plot_path = (
+        Path(__file__).resolve().parent
+        / f"training_accuracy_{run_stamp}.png"
+    )
+    try:
+        plt.savefig(plot_path, dpi=150)
+    finally:
+        plt.close()
     print(f"Training accuracy plot saved to {plot_path}")
-    os.startfile(str(plot_path))
+
+
+# CHANGED: new function. Folds each BatchNorm into the conv before it, so the
+# FPGA only needs conv + bias + ReLU.
+def folded_conv_params(model, conv_name):
+    weights, bias = model.get_layer(conv_name).get_weights()
+    bn = model.get_layer(conv_name.replace("conv", "bn"))
+    gamma, beta, moving_mean, moving_var = bn.get_weights()
+    scale = gamma / np.sqrt(moving_var + bn.epsilon)
+    return weights * scale, (bias - moving_mean) * scale + beta
 
 
 def save_weights_c_style(
@@ -426,8 +498,12 @@ def save_weights_c_style(
 
         path.write_text(format_array(array), encoding="utf-8")
 
-    for layer_name in ("conv1", "conv2", "classifier"):
-        weights, bias = model.get_layer(layer_name).get_weights()
+    # CHANGED: conv3 is now exported, and BatchNorm is folded into the convs
+    for layer_name in ("conv1", "conv2", "conv3", "classifier"):
+        if layer_name == "classifier":
+            weights, bias = model.get_layer(layer_name).get_weights()
+        else:
+            weights, bias = folded_conv_params(model, layer_name)
         write_c_array(out_dir / f"{layer_name}_weights.txt", weights)
         write_c_array(out_dir / f"{layer_name}_bias.txt", bias)
         print(f"{layer_name}: weights {weights.shape}, bias {bias.shape}")
@@ -466,24 +542,35 @@ def save_weights_c_style(
 
 #MODEL
 
+# CHANGED: named conv3, BatchNorm after each conv, and a pooling stage after
+# every conv block, then Flatten. Shapes (valid padding, pooling floors):
+#   input 256x6 -> conv1 252x8 -> pool4 63x8 -> conv2 59x16 -> pool4 14x16
+#   -> conv3 10x16 -> pool2 5x16 -> flatten 80 -> dense 5
 def build():
-    model =  Sequential([
-			layers.Input(shape=(SEQUENCE_LENGTH, NUM_CHANNELS)),
-   
-			layers.Conv1D(filters = CONV1_FILTERS, kernel_size = CONV1_KERNEL, name="conv1"),
-			layers.ReLU(),
-			layers.Dropout(DROPOUT_RATE),
-			
-   
-			layers.MaxPooling1D(pool_size = 2),
-   
-			layers.Conv1D(filters = CONV2_FILTERS, kernel_size = CONV2_KERNEL, name="conv2"),
-			layers.ReLU(),
-			layers.Dropout(DROPOUT_RATE),
-   
-			layers.GlobalAveragePooling1D(),
-   			layers.Dense(NUM_CLASSES, activation="softmax", name="classifier")
-	])
+    model = Sequential([
+        layers.Input(shape=(SEQUENCE_LENGTH, NUM_CHANNELS)),
+
+        layers.Conv1D(filters=CONV1_FILTERS, kernel_size=CONV1_KERNEL, name="conv1"),
+        layers.BatchNormalization(name="bn1"),
+        layers.ReLU(),
+        layers.Dropout(DROPOUT_RATE),
+        layers.MaxPooling1D(pool_size=POOL1_SIZE),
+
+        layers.Conv1D(filters=CONV2_FILTERS, kernel_size=CONV2_KERNEL, name="conv2"),
+        layers.BatchNormalization(name="bn2"),
+        layers.ReLU(),
+        layers.Dropout(DROPOUT_RATE),
+        layers.MaxPooling1D(pool_size=POOL2_SIZE),
+
+        layers.Conv1D(filters=CONV3_FILTERS, kernel_size=CONV3_KERNEL, name="conv3"),
+        layers.BatchNormalization(name="bn3"),
+        layers.ReLU(),
+        layers.Dropout(DROPOUT_RATE),
+        layers.MaxPooling1D(pool_size=POOL3_SIZE),
+
+        layers.GlobalAveragePooling1D(),
+        layers.Dense(NUM_CLASSES, activation="softmax", name="classifier")
+    ])
     return model
 
 
@@ -497,6 +584,9 @@ def build():
 def main():
     # Load recordings
     X, y, dataset_files, source_groups = load_dataset()
+
+    # CHANGED: remove each window's own mean on the accelerometer channels
+    X = remove_window_mean(X)
 
     # Keep augmented siblings from the same original in one split.
     X_train, X_val, X_test, y_train, y_val, y_test = split_dataset(
@@ -514,6 +604,19 @@ def main():
     normalized_dataset = (
         (X - normalization_mean) / normalization_std
     ).astype(np.float32)
+
+    # CHANGED: class weights (computed before augmentation) and augmentation
+    # of the training set only
+    class_weights = compute_class_weight(
+        "balanced",
+        classes=np.arange(NUM_CLASSES),
+        y=y_train
+    )
+    class_weight = {i: float(w) for i, w in enumerate(class_weights)}
+    print("Class weights:", {CLASS_NAMES[i]: round(w, 2) for i, w in class_weight.items()})
+
+    X_train, y_train = augment_training_data(X_train, y_train)
+
     print("Training shape:", X_train.shape)
     print("Validation shape:", X_val.shape)
 
@@ -528,21 +631,23 @@ def main():
         loss="sparse_categorical_crossentropy",
         metrics=["accuracy"]
     )
-    
+
     early_stopping = tf.keras.callbacks.EarlyStopping(
-    	monitor="val_loss",
-    	patience=5,
-    	restore_best_weights=True
-	)
+        monitor="val_loss",
+        patience=5,
+        restore_best_weights=True
+    )
 
     # Train
+    # CHANGED: class_weight added, early stopping enabled
     history = model.fit(
         X_train,
         y_train,
         validation_data=(X_val, y_val),
         epochs=EPOCHS,
-        batch_size=BATCH_SIZE
-        #callbacks=[early_stopping]
+        batch_size=BATCH_SIZE,
+        class_weight=class_weight,
+        callbacks=[early_stopping]
     )
 
     test_loss, test_accuracy = model.evaluate(
@@ -569,8 +674,6 @@ def main():
         )
     )
 
-    plot_training_accuracy(history)
-
     export_dir = Path(__file__).resolve().parent / "weights_c_style"
     save_weights_c_style(
         model,
@@ -581,6 +684,8 @@ def main():
         y,
         dataset_files
     )
+
+    plot_training_accuracy(history)
 
     # Save model
     #model.save("imu_cnn.keras")
