@@ -1,0 +1,5 @@
+circle
+idle
+square
+stroke
+triangle
