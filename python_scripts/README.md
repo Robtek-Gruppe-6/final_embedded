@@ -15,3 +15,7 @@ python data_reader_uart.py --shape <shape>
 ```
 
 shape can be circle, triangle, square, stroke, or idle.
+
+```python
+python generate_data_v3.py --development --assume-100hz --variants 5 --preview
+```
