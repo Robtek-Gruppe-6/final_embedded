@@ -60,3 +60,4 @@ vivado/build/
 *.venv-snn
 *.venv-snn312
 *.venv-cnn313
+/python_scripts/dataset/augmented_development_v3/
