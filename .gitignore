@@ -60,3 +60,4 @@ vivado/build/
 *.venv-snn
 *.venv-snn312
 *.venv-cnn313
+*./augmented_development
