@@ -185,7 +185,7 @@ def normalize_data(X_train, X_val):
         std=std
     )
 
-    return X_train, X_val
+    return X_train, X_val, mean, std
 
 
 def augment_training_data(X, y, copies=100, noise_std=0.05, scale_range=(0.6, 1.4)):
@@ -225,6 +225,36 @@ def plot_training_accuracy(history):
     os.startfile(str(plot_path))
 
 
+def save_weights_c_style(model, out_dir: Path, normalization_mean, normalization_std):
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    def write_c_array(path: Path, values):
+        array = np.asarray(values, dtype=np.float32)
+
+        def format_array(current):
+            if current.ndim == 1:
+                return "{" + ", ".join(f"{float(value):.9g}" for value in current) + "}"
+            return "{\n" + ",\n".join(
+                "    " + format_array(row) for row in current
+            ) + "\n}"
+
+        path.write_text(format_array(array), encoding="utf-8")
+
+    for layer_name in ("conv1", "conv2", "classifier"):
+        weights, bias = model.get_layer(layer_name).get_weights()
+        write_c_array(out_dir / f"{layer_name}_weights.txt", weights)
+        write_c_array(out_dir / f"{layer_name}_bias.txt", bias)
+        print(f"{layer_name}: weights {weights.shape}, bias {bias.shape}")
+
+    write_c_array(out_dir / "normalization_mean.txt", normalization_mean)
+    write_c_array(out_dir / "normalization_std.txt", normalization_std)
+    (out_dir / "class_names.txt").write_text(
+        "\n".join(CLASS_NAMES) + "\n",
+        encoding="utf-8"
+    )
+    print(f"C-style weights and preprocessing data saved to: {out_dir}")
+
+
 
 
 #MODEL
@@ -233,19 +263,19 @@ def build():
     model =  Sequential([
 			layers.Input(shape=(SEQUENCE_LENGTH, NUM_CHANNELS)),
    
-			layers.Conv1D(filters = CONV1_FILTERS, kernel_size = CONV1_KERNEL),
+			layers.Conv1D(filters = CONV1_FILTERS, kernel_size = CONV1_KERNEL, name="conv1"),
 			layers.ReLU(),
 			layers.Dropout(DROPOUT_RATE),
 			
    
 			layers.MaxPooling1D(pool_size = 2),
    
-			layers.Conv1D(filters = CONV2_FILTERS, kernel_size = CONV2_KERNEL),
+			layers.Conv1D(filters = CONV2_FILTERS, kernel_size = CONV2_KERNEL, name="conv2"),
 			layers.ReLU(),
 			layers.Dropout(DROPOUT_RATE),
    
 			layers.GlobalAveragePooling1D(),
-   			layers.Dense(NUM_CLASSES, activation="softmax")
+   			layers.Dense(NUM_CLASSES, activation="softmax", name="classifier")
 	])
     return model
 
@@ -265,7 +295,9 @@ def main():
     X_train, X_val, y_train, y_val = split_dataset(X, y)
 
     # Normalize sensor data
-    X_train, X_val = normalize_data(X_train, X_val)
+    X_train, X_val, normalization_mean, normalization_std = normalize_data(
+        X_train, X_val
+    )
     X_train, y_train = augment_training_data(X_train, y_train)
 
     print("Augmented training shape:", X_train.shape)
@@ -300,6 +332,14 @@ def main():
     )
 
     plot_training_accuracy(history)
+
+    export_dir = Path(__file__).resolve().parent / "weights_c_style"
+    save_weights_c_style(
+        model,
+        export_dir,
+        normalization_mean,
+        normalization_std
+    )
 
     # Save model
     #model.save("imu_cnn.keras")
