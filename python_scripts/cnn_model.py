@@ -12,7 +12,8 @@ from pathlib import Path
 import tensorflow as tf
 from tensorflow.keras import Sequential, layers
 import pandas as pd
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit
+from sklearn.metrics import classification_report, confusion_matrix
 
 
 
@@ -40,12 +41,12 @@ NUM_CHANNELS = 6
 
 # Dataset splitting
 TRAIN_SPLIT = 0.70
-VALIDATION_SPLIT = 0.30
-TEST_SPLIT = 0.0
+VALIDATION_SPLIT = 0.15
+TEST_SPLIT = 0.15
 
 # Training
 BATCH_SIZE = 32
-EPOCHS = 20
+EPOCHS = 50
 LEARNING_RATE = 0.001
 
 # CNN architecture
@@ -55,7 +56,10 @@ CONV1_KERNEL = 5
 CONV2_FILTERS = 16
 CONV2_KERNEL = 3
 
-DROPOUT_RATE = 0.1
+DROPOUT_RATE = 0.2
+
+WINDOW_SIZE = SEQUENCE_LENGTH
+WINDOW_STRIDE = 10
 
 #DATA
 # The six sensor channels used as CNN input
@@ -73,25 +77,67 @@ def load_dataset():
     X = []
     y = []
     source_files = []
+    source_groups = []
 
     csv_files = []
     for class_name in CLASS_NAMES:
         class_dir = ROOT / class_name
         class_files = list(class_dir.rglob("*.csv"))
+
         if not class_files:
             raise ValueError(
-                f"No CSV recordings found for class '{class_name}' in {class_dir}"
+                f"No CSV recordings found for class '{class_name}' "
+                f"in {class_dir}"
             )
+
         csv_files.extend(class_files)
 
     if not csv_files:
         raise ValueError(f"No CSV files found in {ROOT}")
 
+    manifest_path = ROOT / "manifest.csv"
+    manifest_groups = {}
+    if manifest_path.is_file():
+        manifest = pd.read_csv(manifest_path)
+        required_manifest_columns = {"csv_path", "label", "parent_path"}
+        if not required_manifest_columns.issubset(manifest.columns):
+            raise ValueError(
+                f"{manifest_path} must contain "
+                f"{sorted(required_manifest_columns)}"
+            )
+
+        for row in manifest.itertuples(index=False):
+            csv_path = str(row.csv_path).replace("\\", "/")
+            parent_path = str(row.parent_path).replace("\\", "/")
+            label = str(row.label).strip()
+            group = f"{label}:{parent_path}"
+            if csv_path in manifest_groups and manifest_groups[csv_path] != group:
+                raise ValueError(
+                    f"Conflicting source recordings for {csv_path} "
+                    f"in {manifest_path}"
+                )
+            manifest_groups[csv_path] = group
+            manifest_groups.setdefault(parent_path, group)
+
+    augmented_files = [
+        path for path in csv_files if "_aug_" in path.stem.lower()
+    ]
+    if augmented_files and not manifest_path.is_file():
+        raise ValueError(
+            f"Augmented recordings were found in {ROOT}, but {manifest_path} "
+            "is missing. A manifest is required to keep augmented siblings "
+            "together when splitting the dataset."
+        )
+
     total_files = len(csv_files)
     print(f"Loading {total_files} recordings from {ROOT}...")
 
+    skipped_files = 0
+    padded_files = 0
+
     for index, file_path in enumerate(csv_files, start=1):
-        relative_path = file_path.relative_to(ROOT)
+        relative_path = file_path.relative_to(ROOT).as_posix()
+
         print(
             f"\rLoading recording {index}/{total_files}: {relative_path}",
             end="",
@@ -110,7 +156,12 @@ def load_dataset():
         # Remove rows with missing values
         df = df.dropna(subset=required_columns)
 
-        # Get sensor readings and timestamps
+        if df.empty:
+            print(f"\nSkipping empty recording: {relative_path}")
+            skipped_files += 1
+            continue
+
+        # Get timestamps and sensor readings
         timestamps = df["timestamp"].to_numpy(dtype=np.float32)
         sensor_data = df[FEATURE_COLUMNS].to_numpy(dtype=np.float32)
 
@@ -119,74 +170,179 @@ def load_dataset():
 
         if len(labels) != 1:
             raise ValueError(
-                f"Expected one label per file, found {labels} in {file_path}"
+                f"Expected one label per file, found {labels} "
+                f"in {file_path}"
             )
 
         label = labels[0]
 
         if label not in CLASS_NAMES:
-            raise ValueError(f"Unknown label '{label}' in {file_path}")
+            raise ValueError(
+                f"Unknown label '{label}' in {file_path}"
+            )
 
-        # Remove duplicate timestamps
+        if (
+            "_aug_" in file_path.stem.lower()
+            and relative_path not in manifest_groups
+        ):
+            raise ValueError(
+                f"No source-recording entry for {relative_path} "
+                f"in {manifest_path}"
+            )
+        source_group = manifest_groups.get(
+            relative_path,
+            f"{label}:{relative_path}"
+        )
+
+        # Sort timestamps and remove duplicates
+        sort_indices = np.argsort(timestamps)
+        timestamps = timestamps[sort_indices]
+        sensor_data = sensor_data[sort_indices]
+
         timestamps, unique_indices = np.unique(
-            timestamps, return_index=True
+            timestamps,
+            return_index=True
         )
         sensor_data = sensor_data[unique_indices]
 
         if len(timestamps) < 2:
-            raise ValueError(f"Not enough readings in {file_path}")
+            print(
+                f"\nSkipping {relative_path}: "
+                "fewer than two unique readings"
+            )
+            skipped_files += 1
+            continue
 
-        # Resample the recording to SEQUENCE_LENGTH readings
-        new_timestamps = np.linspace(
-            timestamps[0],
-            timestamps[-1],
-            SEQUENCE_LENGTH
-        )
-
-        resampled_data = np.zeros(
-            (SEQUENCE_LENGTH, NUM_CHANNELS),
-            dtype=np.float32
-        )
-
-        for channel in range(NUM_CHANNELS):
-            resampled_data[:, channel] = np.interp(
-                new_timestamps,
-                timestamps,
-                sensor_data[:, channel]
+        if len(timestamps) < WINDOW_SIZE:
+            padding = WINDOW_SIZE - len(timestamps)
+            left_padding = padding // 2
+            right_padding = padding - left_padding
+            sensor_data = np.pad(
+                sensor_data,
+                ((left_padding, right_padding), (0, 0)),
+                mode="edge"
+            )
+            start_positions = [0]
+            padded_files += 1
+        else:
+            # Generate window start positions
+            start_positions = list(
+                range(
+                    0,
+                    len(timestamps) - WINDOW_SIZE + 1,
+                    WINDOW_STRIDE
+                )
             )
 
-        # Convert class name to integer
+            # Include the final possible window so the end of the
+            # recording is not unnecessarily discarded.
+            final_start = len(timestamps) - WINDOW_SIZE
+
+            if start_positions[-1] != final_start:
+                start_positions.append(final_start)
+
         class_index = CLASS_NAMES.index(label)
 
-        X.append(resampled_data)
-        y.append(class_index)
-        source_files.append(file_path.relative_to(ROOT).as_posix())
+        # Use consecutive samples so each window represents the same
+        # fixed-duration stream segment.
+        for start in start_positions:
+            end = start + WINDOW_SIZE
+            X.append(sensor_data[start:end])
+            y.append(class_index)
+
+            source_files.append(relative_path)
+            source_groups.append(source_group)
 
     print()
-    X = np.array(X, dtype=np.float32)
-    y = np.array(y, dtype=np.int64)
+
+    if not X:
+        raise ValueError(
+            "No windows were generated. Check your recording lengths "
+            "and WINDOW_SIZE."
+        )
+
+    X = np.asarray(X, dtype=np.float32)
+    y = np.asarray(y, dtype=np.int64)
 
     print("Dataset loaded!")
     print("X shape:", X.shape)
     print("y shape:", y.shape)
+    print("Unique source recordings:", len(set(source_groups)))
+    print("Total windows:", len(X))
+    print("Skipped recordings:", skipped_files)
+    print("Short recordings padded:", padded_files)
 
-    return X, y, source_files
+    for class_index, class_name in enumerate(CLASS_NAMES):
+        count = np.sum(y == class_index)
+        print(f"{class_name}: {count} windows")
+
+    return X, y, source_files, source_groups
 
 
-def split_dataset(X, y):
-    X_train, X_val, y_train, y_val = train_test_split(
-        X,
-        y,
-        train_size=TRAIN_SPLIT,
-        test_size=VALIDATION_SPLIT,
-        random_state=42,
-        stratify=y
+def split_dataset(X, y, source_groups):
+
+    if not np.isclose(
+        TRAIN_SPLIT + VALIDATION_SPLIT + TEST_SPLIT,
+        1.0
+    ):
+        raise ValueError("Train, validation, and test splits must sum to 1.")
+
+    groups = np.asarray(source_groups)
+    test_splitter = GroupShuffleSplit(
+        n_splits=1,
+        test_size=TEST_SPLIT,
+        random_state=42
+    )
+    train_val_indices, test_indices = next(
+        test_splitter.split(X, y, groups=groups)
     )
 
-    return X_train, X_val, y_train, y_val
+    train_fraction = TRAIN_SPLIT / (TRAIN_SPLIT + VALIDATION_SPLIT)
+    train_val_splitter = GroupShuffleSplit(
+        n_splits=1,
+        train_size=train_fraction,
+        random_state=43
+    )
+    train_local_indices, val_local_indices = next(
+        train_val_splitter.split(
+            X[train_val_indices],
+            y[train_val_indices],
+            groups=groups[train_val_indices]
+        )
+    )
+
+    train_indices = train_val_indices[train_local_indices]
+    val_indices = train_val_indices[val_local_indices]
+
+    for split_name, indices in (
+        ("training", train_indices),
+        ("validation", val_indices),
+        ("test", test_indices)
+    ):
+        missing_classes = set(range(NUM_CLASSES)) - set(y[indices])
+        if missing_classes:
+            missing_names = [CLASS_NAMES[i] for i in sorted(missing_classes)]
+            raise ValueError(
+                f"The {split_name} split is missing classes {missing_names}. "
+                "Add more independent source recordings or change the split."
+            )
+
+    X_train = X[train_indices]
+    X_val = X[val_indices]
+    X_test = X[test_indices]
+
+    y_train = y[train_indices]
+    y_val = y[val_indices]
+    y_test = y[test_indices]
+
+    print("Training recordings:", len(set(groups[train_indices])))
+    print("Validation recordings:", len(set(groups[val_indices])))
+    print("Test recordings:", len(set(groups[test_indices])))
+
+    return X_train, X_val, X_test, y_train, y_val, y_test
 
 
-def normalize_data(X_train, X_val):
+def normalize_data(X_train, X_val, X_test):
 
     # Calculate mean and standard deviation from training data only
     mean = np.mean(X_train, axis=(0, 1))
@@ -198,6 +354,7 @@ def normalize_data(X_train, X_val):
     # Apply the same normalization to all datasets
     X_train = (X_train - mean) / std
     X_val = (X_val - mean) / std
+    X_test = (X_test - mean) / std
 
     # Save normalization parameters for later FPGA use
     np.savez(
@@ -206,7 +363,7 @@ def normalize_data(X_train, X_val):
         std=std
     )
 
-    return X_train, X_val, mean, std
+    return X_train, X_val, X_test, mean, std
 
 
 def augment_training_data(X, y, copies=100, noise_std=0.05, scale_range=(0.6, 1.4)):
@@ -339,21 +496,25 @@ def build():
 
 def main():
     # Load recordings
-    X, y, dataset_files = load_dataset()
+    X, y, dataset_files, source_groups = load_dataset()
 
-    # Split before augmentation so validation recordings remain unseen.
-    X_train, X_val, y_train, y_val = split_dataset(X, y)
+    # Keep augmented siblings from the same original in one split.
+    X_train, X_val, X_test, y_train, y_val, y_test = split_dataset(
+        X,
+        y,
+        source_groups
+    )
 
     # Normalize sensor data
-    X_train, X_val, normalization_mean, normalization_std = normalize_data(
-        X_train, X_val
+    X_train, X_val, X_test, normalization_mean, normalization_std = normalize_data(
+        X_train,
+        X_val,
+        X_test
     )
     normalized_dataset = (
         (X - normalization_mean) / normalization_std
     ).astype(np.float32)
-    X_train, y_train = augment_training_data(X_train, y_train)
-
-    print("Augmented training shape:", X_train.shape)
+    print("Training shape:", X_train.shape)
     print("Validation shape:", X_val.shape)
 
     # Build CNN
@@ -380,8 +541,32 @@ def main():
         y_train,
         validation_data=(X_val, y_val),
         epochs=EPOCHS,
+        batch_size=BATCH_SIZE
+        #callbacks=[early_stopping]
+    )
+
+    test_loss, test_accuracy = model.evaluate(
+        X_test,
+        y_test,
         batch_size=BATCH_SIZE,
-        callbacks=[early_stopping]
+        verbose=0
+    )
+    test_predictions = np.argmax(
+        model.predict(X_test, batch_size=BATCH_SIZE, verbose=0),
+        axis=1
+    )
+    print(f"Test loss: {test_loss:.4f}")
+    print(f"Test accuracy: {test_accuracy:.4f}")
+    print("Test confusion matrix (rows=true, columns=predicted):")
+    print(confusion_matrix(y_test, test_predictions, labels=range(NUM_CLASSES)))
+    print(
+        classification_report(
+            y_test,
+            test_predictions,
+            labels=range(NUM_CLASSES),
+            target_names=CLASS_NAMES,
+            zero_division=0
+        )
     )
 
     plot_training_accuracy(history)
