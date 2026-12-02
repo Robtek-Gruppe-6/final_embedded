@@ -52,7 +52,7 @@
 
 (* X_CORE_INFO = "sc_switchboard_v1_0_9_top,Vivado 2026.1" *)
 (* CHECK_LICENSE_TYPE = "bd_515b_rsw_0,sc_switchboard_v1_0_9_top,{}" *)
-(* CORE_GENERATION_INFO = "bd_515b_rsw_0,sc_switchboard_v1_0_9_top,{x_ipProduct=Vivado 2026.1,x_ipVendor=xilinx.com,x_ipLibrary=ip,x_ipName=sc_switchboard,x_ipVersion=1.0,x_ipCoreRevision=9,x_ipLanguage=VERILOG,x_ipSimLanguage=MIXED,C_PAYLD_WIDTH=87,K_MAX_INFO_WIDTH=1,C_S_PIPELINES=0,C_M_PIPELINES=1,C_S_LATENCY=0,C_NUM_SI=3,C_NUM_MI=2,C_TESTING_MODE=0,C_CONNECTIVITY=0b100111}" *)
+(* CORE_GENERATION_INFO = "bd_515b_rsw_0,sc_switchboard_v1_0_9_top,{x_ipProduct=Vivado 2026.1,x_ipVendor=xilinx.com,x_ipLibrary=ip,x_ipName=sc_switchboard,x_ipVersion=1.0,x_ipCoreRevision=9,x_ipLanguage=VERILOG,x_ipSimLanguage=MIXED,C_PAYLD_WIDTH=87,K_MAX_INFO_WIDTH=1,C_S_PIPELINES=0,C_M_PIPELINES=1,C_S_LATENCY=0,C_NUM_SI=3,C_NUM_MI=2,C_TESTING_MODE=0,C_CONNECTIVITY=0b001111}" *)
 (* DowngradeIPIdentifiedWarnings = "yes" *)
 module bd_515b_rsw_0 (
   aclk,
@@ -110,11 +110,11 @@ output wire [173 : 0] m_sc_payld;
     .C_NUM_SI(3),
     .C_NUM_MI(2),
     .C_TESTING_MODE(0),
-    .C_CONNECTIVITY(6'B100111)
+    .C_CONNECTIVITY(6'B001111)
   ) inst (
     .aclk(aclk),
     .aclken(aclken),
-    .connectivity(6'B100111),
+    .connectivity(6'B001111),
     .s_sc_send(s_sc_send),
     .s_sc_req(s_sc_req),
     .s_sc_info(s_sc_info),

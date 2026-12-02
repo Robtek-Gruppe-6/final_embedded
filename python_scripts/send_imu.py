@@ -13,7 +13,7 @@ import pandas as pd
 import serial
 from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
 
-T, CH, FRAC = 128, 6, 20
+T, CH, FRAC = 384, 6, 20
 N_CLASSES = 5
 COLS = ["acc_x", "acc_y", "acc_z", "gyro_x", "gyro_y", "gyro_z"]
 ROOT = Path(__file__).resolve().parent

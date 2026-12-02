@@ -109,11 +109,11 @@ output wire [533 : 0] m_sc_payld;
     .C_NUM_SI(2),
     .C_NUM_MI(3),
     .C_TESTING_MODE(0),
-    .C_CONNECTIVITY(6'B101011)
+    .C_CONNECTIVITY(6'B011011)
   ) inst (
     .aclk(aclk),
     .aclken(aclken),
-    .connectivity(6'B101011),
+    .connectivity(6'B011011),
     .s_sc_send(s_sc_send),
     .s_sc_req(s_sc_req),
     .s_sc_info(s_sc_info),

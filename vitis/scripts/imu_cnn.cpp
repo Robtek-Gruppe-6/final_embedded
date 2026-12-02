@@ -1,27 +1,30 @@
 #include "ap_fixed.h"
 
-typedef ap_fixed<32,12,AP_RND,AP_SAT> data_t;
+typedef ap_fixed<32,12,AP_RND,AP_SAT> data_t;   // activations / input (raw = x * 2^20)
+typedef ap_fixed<32,16,AP_RND,AP_SAT> logit_t;  // 32 bit => one AXI-Lite register per logit
 typedef ap_fixed<24,8,AP_RND,AP_SAT> weight_t;
-typedef ap_fixed<48,24,AP_RND,AP_SAT> acc_t;
-typedef ap_fixed<40,20,AP_RND,AP_SAT> logit_t;
+// Plain accumulator (default AP_TRN / AP_WRAP): no rounding or saturation logic
+// in the loop-carried "acc +=" path, so II=1 is realistic. 24 integer bits is
+// far more than the activations can reach, so wrapping cannot happen in practice.
+typedef ap_fixed<48,24> acc_t;
 
 constexpr int T = 384;
 constexpr int IN_CH = 6;
 constexpr int K1 = 5;
 constexpr int C1 = 8;
-constexpr int L1 = T - K1 + 1; // 380
+constexpr int L1 = T - K1 + 1;          // 380
 constexpr int POOL1_SIZE = 4;
-constexpr int P1 = L1 / POOL1_SIZE; // 95
+constexpr int P1 = L1 / POOL1_SIZE;     // 95
 constexpr int K2 = 5;
 constexpr int C2 = 16;
-constexpr int L2 = P1 - K2 + 1; // 91
+constexpr int L2 = P1 - K2 + 1;         // 91
 constexpr int POOL2_SIZE = 4;
-constexpr int P2 = L2 / POOL2_SIZE; // 22
+constexpr int P2 = L2 / POOL2_SIZE;     // 22
 constexpr int K3 = 5;
 constexpr int C3 = 16;
-constexpr int L3 = P2 - K3 + 1; // 18
+constexpr int L3 = P2 - K3 + 1;         // 18
 constexpr int POOL3_SIZE = 2;
-constexpr int P3 = L3 / POOL3_SIZE; // 9
+constexpr int P3 = L3 / POOL3_SIZE;     // 9
 constexpr int N_CLASSES = 5;
 
 // Include the brace-enclosed array initializers exported by cnn_model.py.
@@ -52,11 +55,11 @@ static const weight_t CLS_B[N_CLASSES] =
 ;
 }
 
+// Saturating conversion happens here (data_t is AP_SAT), not inside the MAC loop.
 static inline data_t relu_dt(acc_t x) {
 #pragma HLS INLINE
     return x > 0 ? (data_t)x : (data_t)0;
 }
-
 
 // Conv1D + folded BatchNorm + ReLU + max pooling (size/stride 4).
 static void conv1_relu_pool(const data_t in[T][IN_CH],
@@ -169,6 +172,7 @@ static int gap_dense_argmax(const data_t in[P3][C3],
 // Input: 384-sample window, detrended on accelerometer channels and
 // normalized per channel before calling this accelerator.
 // DDR order: ax0, ay0, az0, gx0, gy0, gz0, ax1, ...
+// DDR holds raw ap_fixed<32,12> bits, i.e. int32(round(x * 2^20)).
 void imu_cnn(const data_t *input_imu, int *pred_out,
              logit_t logits_out[N_CLASSES]) {
 #pragma HLS INTERFACE m_axi port=input_imu offset=slave bundle=gmem depth=2304

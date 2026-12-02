@@ -38,12 +38,12 @@
         "SINGLE_ISSUING": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "AXILITE_CONV": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "SPLIT_WRAP_NARROW": [ { "value": "1", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "SEP000_RDATA_WIDTH": [ { "value": "64", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "SEP000_WDATA_WIDTH": [ { "value": "64", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "SEP000_PROTOCOL": [ { "value": "AXI3", "value_src": "user", "resolve_type": "user", "usage": "all" } ],
+        "SEP000_RDATA_WIDTH": [ { "value": "32", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "SEP000_WDATA_WIDTH": [ { "value": "32", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "SEP000_PROTOCOL": [ { "value": "AXI4", "value_src": "user", "resolve_type": "user", "usage": "all" } ],
         "SEP001_RDATA_WIDTH": [ { "value": "32", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "SEP001_WDATA_WIDTH": [ { "value": "32", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "SEP001_PROTOCOL": [ { "value": "AXI4", "value_src": "user", "resolve_type": "user", "usage": "all" } ],
+        "SEP001_PROTOCOL": [ { "value": "AXI4LITE", "value_src": "user", "resolve_type": "user", "usage": "all" } ],
         "SEP002_RDATA_WIDTH": [ { "value": "32", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "SEP002_WDATA_WIDTH": [ { "value": "32", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "SEP002_PROTOCOL": [ { "value": "AXI4", "resolve_type": "user", "usage": "all" } ],
@@ -1334,9 +1334,9 @@
         "C_SUPPORTS_NARROW": [ { "value": "0", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_HAS_BURST": [ { "value": "0", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_NUM_SEG": [ { "value": "2", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "C_SEP_WDATA_WIDTH_ARRAY": [ { "value": "0x0000002000000040", "resolve_type": "generated", "format": "bitString", "usage": "all" } ],
-        "C_SEP_RDATA_WIDTH_ARRAY": [ { "value": "0x0000002000000040", "resolve_type": "generated", "format": "bitString", "usage": "all" } ],
-        "C_SEP_PROTOCOL_ARRAY": [ { "value": "0x0000000000000001", "resolve_type": "generated", "format": "bitString", "usage": "all" } ],
+        "C_SEP_WDATA_WIDTH_ARRAY": [ { "value": "0x0000002000000020", "resolve_type": "generated", "format": "bitString", "usage": "all" } ],
+        "C_SEP_RDATA_WIDTH_ARRAY": [ { "value": "0x0000002000000020", "resolve_type": "generated", "format": "bitString", "usage": "all" } ],
+        "C_SEP_PROTOCOL_ARRAY": [ { "value": "0x0000000200000000", "resolve_type": "generated", "format": "bitString", "usage": "all" } ],
         "C_NUM_MSC": [ { "value": "3", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_MSC_WDATA_WIDTH_ARRAY": [ { "value": "0x000000400000002000000020", "resolve_type": "generated", "format": "bitString", "usage": "all" } ],
         "C_MSC_RDATA_WIDTH_ARRAY": [ { "value": "0x000000400000002000000020", "resolve_type": "generated", "format": "bitString", "usage": "all" } ],
@@ -1570,5 +1570,5 @@
       }
     }
   },
-  "checksum": "7401b862"
+  "checksum": "2d7d7f1f"
 }

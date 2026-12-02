@@ -2,10 +2,10 @@
 // Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 // --------------------------------------------------------------------------------
 // Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
-// Date        : Tue Dec  1 16:20:33 2026
+// Date        : Wed Dec  2 10:05:05 2026
 // Host        : ChristofferBJ running 64-bit major release  (build 9200)
-// Command     : write_verilog -force -mode synth_stub
-//               c:/Users/Chris/Documents/Repo/final_embedded/vivado/block_design/system/ip/system_smartconnect_0_1/system_smartconnect_0_1_stub.v
+// Command     : write_verilog -force -mode synth_stub -rename_top system_smartconnect_0_1 -prefix
+//               system_smartconnect_0_1_ system_smartconnect_0_1_stub.v
 // Design      : system_smartconnect_0_1
 // Purpose     : Stub declaration of top-level module interface
 // Device      : xc7z020clg400-1

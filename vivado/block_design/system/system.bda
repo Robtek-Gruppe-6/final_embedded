@@ -196,24 +196,6 @@
             },
             "V3": {
                 "VT": "AC",
-                "BA": "0x0000000000000000",
-                "HA": "0x000000001FFFFFFF",
-                "BP": "C_BASEADDR",
-                "HP": "C_HIGHADDR",
-                "MA": "Data_m_axi_gmem",
-                "MX": "/imu_cnn_0",
-                "MI": "m_axi_gmem",
-                "MS": "SEG_processing_system7_0_HP0_DDR_LOWOCM",
-                "MV": "xilinx.com:hls:imu_cnn:1.0",
-                "SX": "/processing_system7_0",
-                "SI": "S_AXI_HP0",
-                "SS": "HP0_DDR_LOWOCM",
-                "SV": "xilinx.com:ip:processing_system7:5.5",
-                "TM": "both",
-                "TU": "memory"
-            },
-            "V4": {
-                "VT": "AC",
                 "BA": "0x0000000040000000",
                 "HA": "0x0000000040001FFF",
                 "BP": "C_S_AXI_BASEADDR",
@@ -230,7 +212,7 @@
                 "TM": "both",
                 "TU": "memory"
             },
-            "V5": {
+            "V4": {
                 "VT": "AC",
                 "BA": "0x40000000",
                 "HA": "0x40001FFF",
@@ -247,6 +229,24 @@
                 "SV": "xilinx.com:ip:axi_bram_ctrl:4.1",
                 "TM": "both",
                 "TU": "memory"
+            },
+            "V5": {
+                "VT": "AC",
+                "BA": "0x0000000040010000",
+                "HA": "0x000000004001FFFF",
+                "BP": "C_S_AXI_CONTROL_BASEADDR",
+                "HP": "C_S_AXI_CONTROL_HIGHADDR",
+                "MA": "Data_m_axi_gmem",
+                "MX": "/imu_cnn_0",
+                "MI": "m_axi_gmem",
+                "MS": "SEG_imu_cnn_0_Reg",
+                "MV": "xilinx.com:hls:imu_cnn:1.0",
+                "SX": "/imu_cnn_0",
+                "SI": "s_axi_control",
+                "SS": "Reg",
+                "SV": "xilinx.com:hls:imu_cnn:1.0",
+                "TM": "both",
+                "TU": "register"
             },
             "V6": {
                 "VT": "AC",
@@ -268,6 +268,24 @@
             },
             "V7": {
                 "VT": "ACE",
+                "BA": "0x0000000000000000",
+                "HA": "0x000000001FFFFFFF",
+                "BP": "C_BASEADDR",
+                "HP": "C_HIGHADDR",
+                "MA": "Data_m_axi_gmem",
+                "MX": "/imu_cnn_0",
+                "MI": "m_axi_gmem",
+                "MS": "SEG_processing_system7_0_HP0_DDR_LOWOCM",
+                "MV": "xilinx.com:hls:imu_cnn:1.0",
+                "SX": "/processing_system7_0",
+                "SI": "S_AXI_HP0",
+                "SS": "HP0_DDR_LOWOCM",
+                "SV": "xilinx.com:ip:processing_system7:5.5",
+                "TM": "both",
+                "TU": "memory"
+            },
+            "V8": {
+                "VT": "ACE",
                 "BA": "0x00000000",
                 "HA": "0x1FFFFFFF",
                 "BP": "C_BASEADDR",
@@ -283,24 +301,6 @@
                 "SV": "xilinx.com:ip:processing_system7:5.5",
                 "TM": "both",
                 "TU": "memory"
-            },
-            "V8": {
-                "VT": "ACE",
-                "BA": "0x0000000040010000",
-                "HA": "0x000000004001FFFF",
-                "BP": "C_S_AXI_CONTROL_BASEADDR",
-                "HP": "C_S_AXI_CONTROL_HIGHADDR",
-                "MA": "Data_m_axi_gmem",
-                "MX": "/imu_cnn_0",
-                "MI": "m_axi_gmem",
-                "MS": "SEG_imu_cnn_0_Reg",
-                "MV": "xilinx.com:hls:imu_cnn:1.0",
-                "SX": "/imu_cnn_0",
-                "SI": "s_axi_control",
-                "SS": "Reg",
-                "SV": "xilinx.com:hls:imu_cnn:1.0",
-                "TM": "both",
-                "TU": "register"
             }
         },
         "edges": [

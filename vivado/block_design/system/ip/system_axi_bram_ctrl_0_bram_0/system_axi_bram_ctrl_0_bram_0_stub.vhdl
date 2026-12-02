@@ -2,10 +2,10 @@
 -- Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 -- --------------------------------------------------------------------------------
 -- Tool Version: Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
--- Date        : Thu Nov 26 11:31:30 2026
+-- Date        : Thu Nov 26 11:31:28 2026
 -- Host        : ChristofferBJ running 64-bit major release  (build 9200)
--- Command     : write_vhdl -force -mode synth_stub
---               c:/Users/Chris/Documents/Repo/final_embedded/vivado/block_design/system/ip/system_axi_bram_ctrl_0_bram_0/system_axi_bram_ctrl_0_bram_0_stub.vhdl
+-- Command     : write_vhdl -force -mode synth_stub -rename_top system_axi_bram_ctrl_0_bram_0 -prefix
+--               system_axi_bram_ctrl_0_bram_0_ system_axi_bram_ctrl_0_bram_0_stub.vhdl
 -- Design      : system_axi_bram_ctrl_0_bram_0
 -- Purpose     : Stub declaration of top-level module interface
 -- Device      : xc7z020clg400-1

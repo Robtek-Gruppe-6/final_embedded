@@ -5,8 +5,9 @@
 #include <iomanip>
 #include <string>
 
+// MUST match the typedefs and constants at the top of imu_cnn.cpp.
 typedef ap_fixed<32,12,AP_RND,AP_SAT> data_t;
-typedef ap_fixed<40,20,AP_RND,AP_SAT> logit_t;
+typedef ap_fixed<32,16,AP_RND,AP_SAT> logit_t;
 
 constexpr int T = 384, IN_CH = 6, K1 = 5, C1 = 8;
 constexpr int L1 = T - K1 + 1, POOL1_SIZE = 4, P1 = L1 / POOL1_SIZE;
@@ -15,12 +16,16 @@ constexpr int POOL2_SIZE = 4, P2 = L2 / POOL2_SIZE;
 constexpr int K3 = 5, C3 = 16, L3 = P2 - K3 + 1;
 constexpr int POOL3_SIZE = 2, P3 = L3 / POOL3_SIZE;
 constexpr int N_CLASSES = 5;
-constexpr int MAX_DATASET_TEST_SAMPLES = 100;
 
 void imu_cnn(const data_t *input_imu, int *pred_out,
              logit_t logits_out[N_CLASSES]);
 
-// Independent floating-point reference using the original trained weights.
+// Tolerances
+constexpr double HLS_TOL   = 0.1;    // fixed-point HLS vs float reference (initial value)
+constexpr double KERAS_TOL = 1e-3;   // float reference vs real Keras model (checks export/folding)
+constexpr int MAX_TEST_SAMPLES = 1000;  // maximum number of windows to run
+
+// Independent floating-point reference using the exported (BN-folded) weights.
 static const double W1[K1][IN_CH][C1] =
 #include "../../python_scripts/weights_c_style/conv1_weights.txt"
 ;
@@ -49,6 +54,7 @@ static const char *CLASS_NAMES[N_CLASSES] = {
     "circle", "idle", "square", "stroke", "triangle"
 };
 
+// The exported subset (a few windows per class, see the Python export snippet).
 constexpr int DATASET_SIZE =
 #include "../../python_scripts/weights_c_style/dataset_size.txt"
 ;
@@ -72,9 +78,9 @@ static bool read_next_number(std::istream &stream, double &value) {
 }
 
 static int reference(const double in[T*IN_CH], double logits[N_CLASSES]) {
-    double conv1[L1][C1], pool1[P1][C1];
-    double conv2[L2][C2], pool2[P2][C2];
-    double conv3[L3][C3], pool3[P3][C3];
+    static double conv1[L1][C1], pool1[P1][C1];
+    static double conv2[L2][C2], pool2[P2][C2];
+    static double conv3[L3][C3], pool3[P3][C3];
     double gap[C3] = {};
     for (int t = 0; t < L1; ++t)
         for (int o = 0; o < C1; ++o) {
@@ -128,8 +134,8 @@ static int reference(const double in[T*IN_CH], double logits[N_CLASSES]) {
     return best;
 }
 
-static bool run_test(const double input[T*IN_CH], const char *name) {
-    data_t fixed_input[T*IN_CH];
+static bool run_single(const double input[T*IN_CH], const char *name) {
+    static data_t fixed_input[T*IN_CH];
     logit_t logits[N_CLASSES];
     double ref[N_CLASSES];
     int pred = -1;
@@ -151,102 +157,134 @@ static bool run_test(const double input[T*IN_CH], const char *name) {
     if (pred >= 0 && pred < N_CLASSES) std::cout << " (" << CLASS_NAMES[pred] << ")";
     std::cout << ", reference=" << expected << " (" << CLASS_NAMES[expected]
               << "), max logit error=" << max_err << '\n';
-    // Initial numerical tolerance; adjust only after validating model precision.
-    const double tolerance = 0.1;
-    bool passed = pred == expected && pred == argmax && max_err <= tolerance;
+    bool passed = pred == expected && pred == argmax && max_err <= HLS_TOL;
     std::cout << (passed ? "PASS" : "FAIL") << '\n';
     return passed;
 }
 
+// Runs the small exported subset (DATASET_SIZE windows, balanced over classes).
 static bool run_dataset() {
     std::string source_path = __FILE__;
-    size_t source_dir_end = source_path.find_last_of("/\\");
-    std::string dataset_path = source_dir_end == std::string::npos
-        ? "../../python_scripts/weights_c_style/dataset_inputs.txt"
-        : source_path.substr(0, source_dir_end + 1) +
-            "../../python_scripts/weights_c_style/dataset_inputs.txt";
-    std::ifstream dataset(dataset_path.c_str());
+    size_t dir_end = source_path.find_last_of("/\\");
+    std::string dir = dir_end == std::string::npos
+        ? "" : source_path.substr(0, dir_end + 1);
+    std::string base = dir + "../../python_scripts/weights_c_style/";
+
+    std::ifstream dataset((base + "dataset_inputs.txt").c_str());
     if (!dataset) {
-        std::cerr << "Could not open exported dataset inputs: "
-                  << dataset_path << '\n';
+        std::cerr << "Could not open " << base << "dataset_inputs.txt\n";
         return false;
     }
+    std::ifstream keras((base + "dataset_keras_logits.txt").c_str());
+    const bool have_keras = static_cast<bool>(keras);
+    if (!have_keras)
+        std::cout << "NOTE: dataset_keras_logits.txt not found, skipping Keras comparison.\n";
 
-    const double tolerance = 0.1;
-    const int samples_to_test = DATASET_SIZE < MAX_DATASET_TEST_SAMPLES
-        ? DATASET_SIZE : MAX_DATASET_TEST_SAMPLES;
-    int numerical_failures = 0;
-    int label_matches = 0;
-    double overall_max_error = 0;
-    double input[T*IN_CH];
-
+    // At most MAX_TEST_SAMPLES windows are run. If the export is larger, the tested
+    // windows are evenly spaced over the whole file (so all classes are covered).
+    const long samples_to_test = DATASET_SIZE < MAX_TEST_SAMPLES
+        ? DATASET_SIZE : MAX_TEST_SAMPLES;
     std::cout << "Testing " << samples_to_test << " of " << DATASET_SIZE
               << " exported windows.\n";
-    for (int sample = 0; sample < samples_to_test; ++sample) {
-        data_t fixed_input[T*IN_CH];
+
+    int hls_failures = 0, keras_failures = 0;
+    int class_total[N_CLASSES] = {}, class_correct[N_CLASSES] = {};
+    double max_hls_err = 0, max_keras_err = 0;
+    static double input[T*IN_CH];
+    static data_t fixed_input[T*IN_CH];
+
+    for (int sample = 0; sample < DATASET_SIZE; ++sample) {
         logit_t logits[N_CLASSES];
         double ref[N_CLASSES];
         int pred = -1;
 
+        // Window is tested when the running quota ticks over (exactly samples_to_test hits).
+        const bool selected =
+            ((long)(sample + 1) * samples_to_test) / DATASET_SIZE >
+            ((long)sample * samples_to_test) / DATASET_SIZE;
+
         for (int i = 0; i < T*IN_CH; ++i) {
-            if (!read_next_number(dataset, input[i]) ||
-                !std::isfinite(input[i])) {
-                std::cerr << "\nInvalid or missing dataset input at sample "
-                          << sample << ", value " << i << ".\n";
+            if (!read_next_number(dataset, input[i]) || !std::isfinite(input[i])) {
+                std::cerr << "\nInvalid or missing input at sample " << sample
+                          << ", value " << i << ".\n";
                 return false;
             }
             fixed_input[i] = input[i];
         }
+        if (!selected) {
+            // Keep the Keras logits file in step with the inputs.
+            if (have_keras) {
+                double skip;
+                for (int c = 0; c < N_CLASSES; ++c) read_next_number(keras, skip);
+            }
+            continue;
+        }
         imu_cnn(fixed_input, &pred, logits);
-
         int expected = reference(input, ref);
+
         int argmax = 0;
-        double sample_max_error = 0;
+        double hls_err = 0;
         for (int c = 0; c < N_CLASSES; ++c) {
-            double error = std::fabs(logits[c].to_double() - ref[c]);
-            if (error > sample_max_error) sample_max_error = error;
-            if (error > overall_max_error) overall_max_error = error;
+            double e = std::fabs(logits[c].to_double() - ref[c]);
+            if (e > hls_err) hls_err = e;
             if (logits[c] > logits[argmax]) argmax = c;
         }
+        if (hls_err > max_hls_err) max_hls_err = hls_err;
 
-        if (pred == DATASET_LABELS[sample]) ++label_matches;
-        if (pred != expected || pred != argmax || sample_max_error > tolerance) {
-            ++numerical_failures;
-            std::cout << "\nMismatch at sample " << sample
-                      << ", HLS class=" << pred
-                      << ", float reference=" << expected
-                      << ", CSV label=" << DATASET_LABELS[sample]
-                      << ", max logit error=" << sample_max_error << '\n';
+        bool hls_bad = pred != expected || pred != argmax || hls_err > HLS_TOL;
+        if (hls_bad) {
+            ++hls_failures;
+            std::cout << "HLS mismatch: sample " << sample
+                      << " HLS=" << pred << " float_ref=" << expected
+                      << " label=" << DATASET_LABELS[sample]
+                      << " max logit err=" << hls_err << '\n';
         }
 
-        if ((sample + 1) % 10 == 0 || sample + 1 == samples_to_test) {
-            std::cout << "\rProcessed " << sample + 1 << "/"
-                      << samples_to_test << " windows" << std::flush;
+        if (have_keras) {
+            double k_err = 0;
+            for (int c = 0; c < N_CLASSES; ++c) {
+                double kv;
+                if (!read_next_number(keras, kv)) {
+                    std::cerr << "Keras logits file too short.\n";
+                    return false;
+                }
+                double e = std::fabs(kv - ref[c]);
+                if (e > k_err) k_err = e;
+            }
+            if (k_err > max_keras_err) max_keras_err = k_err;
+            if (k_err > KERAS_TOL) {
+                ++keras_failures;
+                std::cout << "Keras mismatch: sample " << sample
+                          << " max err vs float ref=" << k_err << '\n';
+            }
         }
+
+        int label = DATASET_LABELS[sample];
+        ++class_total[label];
+        if (pred == label) ++class_correct[label];
     }
 
-    std::cout << "\nNumerical mismatches: " << numerical_failures
-              << ", maximum logit error: " << overall_max_error << '\n';
-    std::cout << "HLS predictions matching CSV labels: " << label_matches
-              << "/" << samples_to_test
-              << " tested windows (not a held-out accuracy score)\n";
-    if (samples_to_test == DATASET_SIZE) {
-        double extra;
-        if (read_next_number(dataset, extra)) {
-            std::cerr << "Exported dataset contains more values than expected.\n";
-            return false;
-        }
-    }
-    return numerical_failures == 0;
+    std::cout << "\nPer class (HLS prediction == label):\n";
+    for (int c = 0; c < N_CLASSES; ++c)
+        std::cout << "  " << CLASS_NAMES[c] << ": "
+                  << class_correct[c] << "/" << class_total[c] << '\n';
+    std::cout << "HLS vs float reference: " << hls_failures
+              << " failures, max logit error " << max_hls_err << '\n';
+    if (have_keras)
+        std::cout << "Float reference vs Keras: " << keras_failures
+                  << " failures, max logit error " << max_keras_err << '\n';
+    std::cout << "(Labels are training-set windows: this is a consistency check, not accuracy.)\n";
+
+    return hls_failures == 0 && keras_failures == 0;
 }
 
 int main(int argc, char **argv) {
     std::cout << std::fixed << std::setprecision(6);
-    double input[T*IN_CH] = {};
 
-    // Optional real input: exactly 2304 normalized, detrended values in
-    // time-major order (no CSV header).
+    // Optional single real input: exactly 2304 normalized, detrended values in
+    // time-major order (no header).
     if (argc > 1) {
+        static double input[T*IN_CH];
         std::ifstream file(argv[1]);
         for (int i = 0; i < T*IN_CH; ++i) {
             if (!(file >> input[i]) || !std::isfinite(input[i])) {
@@ -259,8 +297,10 @@ int main(int argc, char **argv) {
             std::cerr << "Unexpected extra input values.\n";
             return 1;
         }
-        return run_test(input, "Real input") ? 0 : 1;
+        return run_single(input, "Real input") ? 0 : 1;
     }
 
-    return run_dataset() ? 0 : 1;
+    bool ok = run_dataset();
+    std::cout << (ok ? "\nTEST PASSED\n" : "\nTEST FAILED\n");
+    return ok ? 0 : 1;
 }
