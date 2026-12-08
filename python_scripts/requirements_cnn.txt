@@ -7,3 +7,4 @@ scikit-learn==1.9.1
 albumentations==2.0.8
 pyserial==3.5
 h5py==3.14.0
+pandas==2.3.3
