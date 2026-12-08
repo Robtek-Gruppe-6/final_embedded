@@ -40,34 +40,34 @@ SEQUENCE_LENGTH = 384
 NUM_CHANNELS = 6
 
 # Dataset splitting
-TRAIN_SPLIT = 0.70
-VALIDATION_SPLIT = 0.15
-TEST_SPLIT = 0.15
+TRAIN_SPLIT = 0.60
+VALIDATION_SPLIT = 0.20
+TEST_SPLIT = 0.20
 
 # Training
 BATCH_SIZE = 32
-EPOCHS = 25
-LEARNING_RATE = 0.001
+EPOCHS = 60
+LEARNING_RATE = 0.0005
 
 # CNN architecture
 CONV1_FILTERS = 8
-CONV1_KERNEL = 5
+CONV1_KERNEL = 7
 
 CONV2_FILTERS = 16
-CONV2_KERNEL = 5   
+CONV2_KERNEL = 7   
 
-CONV3_FILTERS = 16  
-CONV3_KERNEL = 5    
+CONV3_FILTERS = 16 
+CONV3_KERNEL = 7    
 
 # CHANGED: pooling after each conv block (more time context before the classifier)
 POOL1_SIZE = 4
 POOL2_SIZE = 4
 POOL3_SIZE = 2
 
-DROPOUT_RATE = 0.2
+DROPOUT_RATE = 0.3
 
 WINDOW_SIZE = SEQUENCE_LENGTH
-WINDOW_STRIDE = 10
+WINDOW_STRIDE = 25
 
 # CHANGED: new settings
 # Channels whose per-window mean is removed before normalization
@@ -77,7 +77,7 @@ WINDOW_STRIDE = 10
 DETREND_CHANNELS = (0, 1, 2)
 
 # Training-set augmentation (time shift + time warp + per-channel gain + noise)
-AUGMENT_COPIES = 2           # 0 disables
+AUGMENT_COPIES = 1       # 0 disables
 AUGMENT_MAX_SHIFT = 32       # samples, +/-
 AUGMENT_WARP_RANGE = (0.8, 1.25)
 AUGMENT_SCALE_RANGE = (0.8, 1.2)
@@ -550,26 +550,26 @@ def build():
     model = Sequential([
         layers.Input(shape=(SEQUENCE_LENGTH, NUM_CHANNELS)),
 
-        layers.Conv1D(filters=CONV1_FILTERS, kernel_size=CONV1_KERNEL, name="conv1"),
+        layers.Conv1D(filters=CONV1_FILTERS, kernel_size=CONV1_KERNEL, kernel_regularizer=tf.keras.regularizers.l2(1e-4), name="conv1"),
         layers.BatchNormalization(name="bn1"),
         layers.ReLU(),
         layers.Dropout(DROPOUT_RATE),
         layers.MaxPooling1D(pool_size=POOL1_SIZE),
 
-        layers.Conv1D(filters=CONV2_FILTERS, kernel_size=CONV2_KERNEL, name="conv2"),
+        layers.Conv1D(filters=CONV2_FILTERS, kernel_size=CONV2_KERNEL, kernel_regularizer=tf.keras.regularizers.l2(1e-4), name="conv2"),
         layers.BatchNormalization(name="bn2"),
         layers.ReLU(),
         layers.Dropout(DROPOUT_RATE),
         layers.MaxPooling1D(pool_size=POOL2_SIZE),
 
-        layers.Conv1D(filters=CONV3_FILTERS, kernel_size=CONV3_KERNEL, name="conv3"),
+        layers.Conv1D(filters=CONV3_FILTERS, kernel_size=CONV3_KERNEL, kernel_regularizer=tf.keras.regularizers.l2(1e-4), name="conv3"),
         layers.BatchNormalization(name="bn3"),
         layers.ReLU(),
         layers.Dropout(DROPOUT_RATE),
         layers.MaxPooling1D(pool_size=POOL3_SIZE),
 
         layers.GlobalAveragePooling1D(),
-        layers.Dense(NUM_CLASSES, activation="softmax", name="classifier")
+        layers.Dense(NUM_CLASSES, activation="softmax", kernel_regularizer=tf.keras.regularizers.l2(1e-4), name="classifier")
     ])
     return model
 
@@ -634,7 +634,7 @@ def main():
 
     early_stopping = tf.keras.callbacks.EarlyStopping(
         monitor="val_loss",
-        patience=5,
+        patience=15,
         restore_best_weights=True
     )
 
@@ -646,7 +646,7 @@ def main():
         validation_data=(X_val, y_val),
         epochs=EPOCHS,
         batch_size=BATCH_SIZE,
-        class_weight=class_weight,
+        #class_weight=class_weight,
         callbacks=[early_stopping]
     )
 
