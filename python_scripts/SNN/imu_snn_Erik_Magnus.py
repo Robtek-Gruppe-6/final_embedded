@@ -26,7 +26,7 @@ from sklearn.utils.class_weight import compute_class_weight
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = SCRIPT_DIR.parent
 
-ROOT = PROJECT_DIR / "dataset"
+ROOT = PROJECT_DIR / "dataset" / "augmented_train_v3"
 OUT_DIR = SCRIPT_DIR / "snn_output_erik_magnus"
 
 NUM_CLASSES = 5
@@ -45,15 +45,14 @@ VALIDATION_SPLIT = 0.15
 TEST_SPLIT = 0.15
 
 # Training settings
-BATCH_SIZE = 32
-EPOCHS = 10
+BATCH_SIZE = 256
+EPOCHS = 40
 LEARNING_RATE = 0.001
 PATIENCE = 5
 DROPOUT_RATE = 0.2
 
 # Window preprocessing
-WINDOW_SIZE = SEQUENCE_LENGTH
-WINDOW_STRIDE = 10
+WINDOW_SIZE = SEQUENCE_LENGTH 
 DETREND_CHANNELS = (0, 1, 2)
 FEATURE_COLUMNS = [
     "acc_x",
@@ -68,7 +67,8 @@ FEATURE_COLUMNS = [
 # SNN CONFIGURATION
 # ============================================================
 SEED = 42
-T_STEPS = SEQUENCE_LENGTH
+POOL_SIZE = 4
+T_STEPS = SEQUENCE_LENGTH #// POOL_SIZE
 N_FEATURES = NUM_CHANNELS
 HIDDEN1, HIDDEN2 = 64, 32
 BETA = 0.9
@@ -140,8 +140,6 @@ def load_dataset():
     print(f"Loading {total_files} recordings from {ROOT}...")
 
     skipped_files = 0
-    padded_files = 0
-
     for index, file_path in enumerate(csv_files, start=1):
         relative_path = file_path.relative_to(ROOT).as_posix()
 
@@ -169,7 +167,7 @@ def load_dataset():
             continue
 
         # Get timestamps and sensor readings
-        timestamps = df["timestamp"].to_numpy(dtype=np.float32)
+        timestamps = df["timestamp"].to_numpy(dtype=np.float64)
         sensor_data = df[FEATURE_COLUMNS].to_numpy(dtype=np.float32)
 
         # Get the label for this recording
@@ -220,52 +218,19 @@ def load_dataset():
             skipped_files += 1
             continue
 
-        if len(timestamps) < WINDOW_SIZE:
-            padding = WINDOW_SIZE - len(timestamps)
-            left_padding = padding // 2
-            right_padding = padding - left_padding
-            sensor_data = np.pad(
-                sensor_data,
-                ((left_padding, right_padding), (0, 0)),
-                mode="edge"
-            )
-            start_positions = [0]
-            padded_files += 1
-        else:
-            # Generate window start positions
-            start_positions = list(
-                range(
-                    0,
-                    len(timestamps) - WINDOW_SIZE + 1,
-                    WINDOW_STRIDE
-                )
-            )
-
-            # Include the final possible window so the end of the
-            # recording is not unnecessarily discarded.
-            final_start = len(timestamps) - WINDOW_SIZE
-
-            if start_positions[-1] != final_start:
-                start_positions.append(final_start)
-
+        resampled_data = resample_recording(timestamps, sensor_data)
         class_index = CLASS_NAMES.index(label)
-
-        # Use consecutive samples so each window represents the same
-        # fixed-duration stream segment.
-        for start in start_positions:
-            end = start + WINDOW_SIZE
-            X.append(sensor_data[start:end])
-            y.append(class_index)
-
-            source_files.append(relative_path)
-            source_groups.append(source_group)
+        X.append(resampled_data)
+        y.append(class_index)
+        source_files.append(relative_path)
+        source_groups.append(source_group)
 
     print()
 
     if not X:
         raise ValueError(
-            "No windows were generated. Check your recording lengths "
-            "and WINDOW_SIZE."
+            "No recordings were resampled. Check your recording lengths "
+            "and timestamps."
         )
 
     X = np.asarray(X, dtype=np.float32)
@@ -275,15 +240,28 @@ def load_dataset():
     print("X shape:", X.shape)
     print("y shape:", y.shape)
     print("Unique source recordings:", len(set(source_groups)))
-    print("Total windows:", len(X))
+    print("Resampled recordings:", len(X))
     print("Skipped recordings:", skipped_files)
-    print("Short recordings padded:", padded_files)
 
     for class_index, class_name in enumerate(CLASS_NAMES):
         count = np.sum(y == class_index)
-        print(f"{class_name}: {count} windows")
+        print(f"{class_name}: {count} recordings")
 
     return X, y, source_files, source_groups
+
+
+def resample_recording(timestamps, sensor_data):
+    target_timestamps = np.linspace(
+        timestamps[0], timestamps[-1], WINDOW_SIZE
+    )
+    resampled = np.empty(
+        (WINDOW_SIZE, sensor_data.shape[1]), dtype=np.float32
+    )
+    for channel in range(sensor_data.shape[1]):
+        resampled[:, channel] = np.interp(
+            target_timestamps, timestamps, sensor_data[:, channel]
+        )
+    return resampled
 
 
 def remove_window_mean(X):
@@ -448,6 +426,31 @@ def evaluate(model, loader, device):
     return loss / total, correct / total, np.concatenate(logits_list)
 
 
+def aggregate_group_logits(y_true, logits, groups):
+    y_true = np.asarray(y_true)
+    logits = np.asarray(logits)
+    groups = np.asarray(groups)
+    if y_true.ndim != 1 or logits.ndim != 2 or groups.ndim != 1:
+        raise ValueError("Expected 1D labels/groups and 2D logits.")
+    if len(y_true) != len(logits) or len(y_true) != len(groups):
+        raise ValueError("Labels, logits, and groups must have matching lengths.")
+
+    group_indices = {}
+    for index, group in enumerate(groups):
+        group_indices.setdefault(group, []).append(index)
+
+    group_labels = []
+    group_logits = []
+    for group, indices in group_indices.items():
+        labels = np.unique(y_true[indices])
+        if len(labels) != 1:
+            raise ValueError(f"Source group {group!r} contains multiple labels.")
+        group_labels.append(labels[0])
+        group_logits.append(logits[indices].mean(axis=0))
+
+    return np.asarray(group_labels), np.asarray(group_logits)
+
+
 def write_c_array(path, values):
     # Same numeric initializer format as the CNN exporter; no declaration.
     a = np.asarray(values, dtype=np.float32)
@@ -489,8 +492,8 @@ def export_fpga(model, out, mean, std, normalized, y, files, test_indices, test_
         f.write('// Input order: time-major, acc_x, acc_y, acc_z, gyro_x, gyro_y, gyro_z.\n')
         for name, value in dict(T_STEPS=T_STEPS, N_FEATURES=N_FEATURES,
                                 INPUT_SIZE=T_STEPS*N_FEATURES, SAMPLE_RATE_HZ=SAMPLING_RATE,
-                                WINDOW_STRIDE=WINDOW_STRIDE, NUM_CLASSES=NUM_CLASSES,
-                                HIDDEN1=HIDDEN1, HIDDEN2=HIDDEN2, WEIGHT_SCALE=WEIGHT_SCALE).items():
+                                NUM_CLASSES=NUM_CLASSES, HIDDEN1=HIDDEN1,
+                                HIDDEN2=HIDDEN2, WEIGHT_SCALE=WEIGHT_SCALE).items():
             f.write(f'#define {name} {value}\n')
         f.write(f'#define LIF_BETA {c_float(BETA)}\n#define LIF_THRESHOLD {c_float(THRESHOLD)}\n')
         f.write('// LIF reset: subtract, delayed by one timestep; output: mean membrane.\n')
@@ -589,11 +592,43 @@ def main():
             total += len(labels)
             if batch % 100 == 0:
                 print(f'Epoch {epoch} batch {batch}/{len(train_loader)} loss={loss.item():.4f}', flush=True)
-        val_loss, val_acc, _ = evaluate(model, val_loader, device)
-        row = dict(epoch=epoch, train_ce=ce_sum/total, train_acc=correct/total,
-                   val_loss=val_loss, val_acc=val_acc)
+        val_loss, val_acc, val_logits = evaluate(model, val_loader, device)
+        val_report = classification_report(
+            y_val, val_logits.argmax(1), labels=range(NUM_CLASSES),
+            target_names=CLASS_NAMES, zero_division=0, output_dict=True
+        )
+        val_group_labels, val_group_logits = aggregate_group_logits(
+            y_val, val_logits, np.asarray(groups)[val_idx]
+        )
+        val_group_report = classification_report(
+            val_group_labels, val_group_logits.argmax(1),
+            labels=range(NUM_CLASSES), target_names=CLASS_NAMES,
+            zero_division=0, output_dict=True
+        )
+        row = dict(
+            epoch=epoch, train_ce=ce_sum/total, train_acc=correct/total,
+            val_loss=val_loss, val_acc=val_acc,
+            val_macro_f1=val_report['macro avg']['f1-score'],
+            val_group_acc=float(
+                (val_group_logits.argmax(1) == val_group_labels).mean()
+            ),
+            val_group_macro_f1=val_group_report['macro avg']['f1-score']
+        )
+        for class_name in CLASS_NAMES:
+            for metric in ('precision', 'recall', 'f1-score'):
+                metric_name = metric.replace('-', '_')
+                row[f'val_{class_name}_{metric_name}'] = val_report[class_name][metric]
+                row[f'val_group_{class_name}_{metric_name}'] = val_group_report[class_name][metric]
         history.append(row)
-        print(f'Epoch {epoch}/{args.epochs}: {row}', flush=True)
+        print(
+            f"Epoch {epoch}/{args.epochs}: loss={val_loss:.4f} "
+            f"val_acc={val_acc:.4f} val_macro_f1={row['val_macro_f1']:.4f} "
+            f"val_group_macro_f1={row['val_group_macro_f1']:.4f} "
+            f"stroke P/R/F1={val_report['stroke']['precision']:.3f}/"
+            f"{val_report['stroke']['recall']:.3f}/"
+            f"{val_report['stroke']['f1-score']:.3f}",
+            flush=True
+        )
         if np.isfinite(val_loss) and val_loss < best_loss:
             best_loss, stale = val_loss, 0
             best_state = copy.deepcopy(model.state_dict())
@@ -605,6 +640,44 @@ def main():
     if best_state is None:
         raise RuntimeError('No valid checkpoint; check for non-finite loss.')
     model.load_state_dict(best_state)
+    val_loss, val_acc, val_logits = evaluate(model, val_loader, device)
+    val_predictions = val_logits.argmax(1)
+    val_report = classification_report(
+        y_val, val_predictions, labels=range(NUM_CLASSES),
+        target_names=CLASS_NAMES, zero_division=0
+    )
+    val_cm = confusion_matrix(y_val, val_predictions, labels=range(NUM_CLASSES))
+    val_group_labels, val_group_logits = aggregate_group_logits(
+        y_val, val_logits, np.asarray(groups)[val_idx]
+    )
+    val_group_predictions = val_group_logits.argmax(1)
+    val_group_report = classification_report(
+        val_group_labels, val_group_predictions, labels=range(NUM_CLASSES),
+        target_names=CLASS_NAMES, zero_division=0
+    )
+    val_group_cm = confusion_matrix(
+        val_group_labels, val_group_predictions, labels=range(NUM_CLASSES)
+    )
+    print(
+        f'Best-checkpoint validation loss: {val_loss:.4f}\n'
+        f'Validation accuracy: {val_acc:.4f}\n{val_cm}\n{val_report}'
+    )
+    print(
+        f'Validation by source group (mean logits per group; '
+        f'{len(val_group_labels)} groups):\n{val_group_cm}\n{val_group_report}'
+    )
+    (out / 'validation_report.txt').write_text(
+        f'Validation loss: {val_loss:.6f}\n'
+        f'Validation accuracy: {val_acc:.6f}\n'
+        f'Confusion matrix:\n{val_cm}\n{val_report}',
+        encoding='utf-8'
+    )
+    (out / 'validation_group_report.txt').write_text(
+        f'Aggregation: mean logits per source group\n'
+        f'Source groups: {len(val_group_labels)}\n'
+        f'Confusion matrix:\n{val_group_cm}\n{val_group_report}',
+        encoding='utf-8'
+    )
     test_loss, test_acc, test_logits = evaluate(model, test_loader, device)
     predictions = test_logits.argmax(1)
     report = classification_report(y_test, predictions, labels=range(NUM_CLASSES), target_names=CLASS_NAMES, zero_division=0)
@@ -612,7 +685,9 @@ def main():
     print(f'Test loss: {test_loss:.4f}\nTest accuracy: {test_acc:.4f}\n{cm}\n{report}')
     metadata = dict(input_shape=[T_STEPS,N_FEATURES], class_names=CLASS_NAMES,
                     feature_columns=FEATURE_COLUMNS, sample_rate_hz=SAMPLING_RATE,
-                    window_stride=WINDOW_STRIDE, detrend_channels=DETREND_CHANNELS,
+                    resampling_method='linear interpolation over recording timestamps',
+                    resampled_length=WINDOW_SIZE, windows_per_recording=1,
+                    detrend_channels=DETREND_CHANNELS,
                     normalization_mean=mean.tolist(), normalization_std=std.tolist(),
                     beta=BETA, threshold=THRESHOLD, reset_mechanism='subtract', reset_delay=True,
                     output_rule='mean output membrane potential over 384 steps',
