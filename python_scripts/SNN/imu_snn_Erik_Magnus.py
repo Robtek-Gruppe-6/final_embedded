@@ -6,8 +6,6 @@ import csv
 import json
 from pathlib import Path
 
-import matplotlib
-matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -45,7 +43,7 @@ VALIDATION_SPLIT = 0.15
 TEST_SPLIT = 0.15
 
 # Training settings
-BATCH_SIZE = 256
+BATCH_SIZE = 128
 EPOCHS = 40
 LEARNING_RATE = 0.001
 PATIENCE = 5
@@ -265,8 +263,8 @@ def resample_recording(timestamps, sensor_data):
 
 
 def remove_window_mean(X):
-    # Subtract each window's own per-channel mean on DETREND_CHANNELS.
-    # Removes gravity / device-orientation offset from the accelerometer.
+    # Remove each window's average from the selected channels.
+    # This reduces gravity and orientation offsets in accelerometer data.
     if not DETREND_CHANNELS:
         return X
     X = X.copy()
@@ -343,14 +341,14 @@ def split_dataset(X, y, source_groups, *, return_indices=False):
 
 def normalize_data(X_train, X_val, X_test):
 
-    # Calculate mean and standard deviation from training data only
+    # Use training data only to calculate the mean and standard deviation.
     mean = np.mean(X_train, axis=(0, 1))
     std = np.std(X_train, axis=(0, 1))
 
-    # Avoid division by zero
+    # Keep constant channels from causing division by zero.
     std = np.where(std == 0, 1.0, std)
 
-    # Apply the same normalization to all datasets
+    # Apply the training-data values to every split.
     X_train = (X_train - mean) / std
     X_val = (X_val - mean) / std
     X_test = (X_test - mean) / std
@@ -370,7 +368,7 @@ class IMUSNNMLP(nn.Module):
         self.fc3 = nn.Linear(HIDDEN2, NUM_CLASSES)
         self.dropout1 = nn.Dropout(p=DROPOUT_RATE)
         self.dropout2 = nn.Dropout(p=DROPOUT_RATE)
-        # Explicitly preserve the original snn.Leaky defaults for HLS parity.
+        # Keep neuron settings consistent with the FPGA model.
         options = dict(beta=BETA, threshold=THRESHOLD,
                        spike_grad=surrogate.fast_sigmoid(),
                        reset_mechanism='subtract', reset_delay=True)
@@ -388,8 +386,8 @@ class IMUSNNMLP(nn.Module):
         logits_sum = x.new_zeros((x.size(0), NUM_CLASSES))
         spikes = x.new_zeros((x.size(0), 3)) if return_spike_stats else None
 
-        # Vectorize the independent first-layer projections across time.
-        # LIF membrane updates remain sequential, as in the original network.
+        # Compute the first layer for all timesteps at once.
+        # Update each neuron's membrane one timestep at a time.
         cur1 = self.fc1(x)
         for t in range(T_STEPS):
             s1, m1 = self.lif1(cur1[:, t, :], m1)
@@ -571,6 +569,20 @@ def main():
     class_weights = torch.tensor(class_weights, dtype=torch.float32, device=device)
     history = []
     best_loss, best_state, stale = float('inf'), None, 0
+    # Show training progress live when an interactive display is available.
+    plt.ion()
+    fig, ax = plt.subplots()
+    train_line, = ax.plot([], [], label='Train')
+    val_line, = ax.plot([], [], label='Validation')
+    ax.set_xlabel('Epoch')
+    ax.set_ylabel('Accuracy')
+    ax.set_xlim(1, max(args.epochs, 2))
+    ax.set_ylim(0, 1)
+    ax.legend()
+    ax.grid()
+    fig.tight_layout()
+    plt.show(block=False)
+
     for epoch in range(1, args.epochs+1):
         model.train()
         ce_sum, correct, total = 0.0, 0, 0
@@ -620,6 +632,13 @@ def main():
                 row[f'val_{class_name}_{metric_name}'] = val_report[class_name][metric]
                 row[f'val_group_{class_name}_{metric_name}'] = val_group_report[class_name][metric]
         history.append(row)
+        # Refresh both lines after each epoch's validation pass.
+        epochs = [entry['epoch'] for entry in history]
+        train_line.set_data(epochs, [entry['train_acc'] for entry in history])
+        val_line.set_data(epochs, [entry['val_acc'] for entry in history])
+        fig.canvas.draw_idle()
+        fig.canvas.flush_events()
+        plt.pause(0.001)
         print(
             f"Epoch {epoch}/{args.epochs}: loss={val_loss:.4f} "
             f"val_acc={val_acc:.4f} val_macro_f1={row['val_macro_f1']:.4f} "
@@ -703,10 +722,9 @@ def main():
     (out / 'test_report.txt').write_text(f'Test loss: {test_loss:.6f}\nTest accuracy: {test_acc:.6f}\n{cm}\n{report}', encoding='utf-8')
     with (out / 'history.csv').open('w', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=history[0].keys()); writer.writeheader(); writer.writerows(history)
-    plt.plot([r['epoch'] for r in history], [r['train_acc'] for r in history], label='Train')
-    plt.plot([r['epoch'] for r in history], [r['val_acc'] for r in history], label='Validation')
-    plt.xlabel('Epoch'); plt.ylabel('Accuracy'); plt.legend(); plt.grid(); plt.tight_layout()
-    plt.savefig(out / 'accuracy_vs_epoch.png', dpi=150); plt.close()
+    plt.ioff()
+    fig.savefig(out / 'accuracy_vs_epoch.png', dpi=150)
+    plt.close(fig)
     export_fpga(model, out / 'weights_c_style', mean, std, normalized, y, files, test_idx, test_logits)
 
 
