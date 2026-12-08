@@ -26,7 +26,7 @@ from sklearn.utils.class_weight import compute_class_weight
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = SCRIPT_DIR.parent
 
-ROOT = PROJECT_DIR / "dataset" / "augmented_development_v3"
+ROOT = PROJECT_DIR / "dataset"
 OUT_DIR = SCRIPT_DIR / "snn_output_erik_magnus"
 
 NUM_CLASSES = 5
@@ -45,8 +45,8 @@ VALIDATION_SPLIT = 0.15
 TEST_SPLIT = 0.15
 
 # Training settings
-BATCH_SIZE = 256
-EPOCHS = 10
+BATCH_SIZE = 64
+EPOCHS = 20
 LEARNING_RATE = 0.001
 PATIENCE = 5
 DROPOUT_RATE = 0.2
