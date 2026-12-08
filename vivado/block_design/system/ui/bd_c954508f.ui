@@ -1,50 +1,50 @@
 {
    "ActiveEmotionalView":"Default View",
-   "Default View_ScaleFactor":"0.919772",
-   "Default View_TopLeft":"-84,-108",
+   "Default View_ScaleFactor":"1.49417",
+   "Default View_TopLeft":"446,-60",
    "ExpandedHierarchyInLayout":"",
    "guistr":"# # String gsaved with Nlview 7.8.0 2024-04-26 e1825d835c VDI=44 GEI=38 GUI=JA:24.0
 #  -string -flagsOSRD
-preplace port DDR -pg 1 -lvl 6 -x 1750 -y 80 -defaultsOSRD
-preplace port FIXED_IO -pg 1 -lvl 6 -x 1750 -y 110 -defaultsOSRD
+preplace port DDR -pg 1 -lvl 5 -x 1870 -y 80 -defaultsOSRD
+preplace port FIXED_IO -pg 1 -lvl 5 -x 1870 -y 110 -defaultsOSRD
 preplace port port-id_MISO -pg 1 -lvl 0 -x -20 -y 560 -defaultsOSRD
-preplace port port-id_MOSI -pg 1 -lvl 6 -x 1750 -y 620 -defaultsOSRD
-preplace port port-id_SCLK -pg 1 -lvl 6 -x 1750 -y 650 -defaultsOSRD
-preplace port port-id_CS -pg 1 -lvl 6 -x 1750 -y 580 -defaultsOSRD
+preplace port port-id_MOSI -pg 1 -lvl 5 -x 1870 -y 620 -defaultsOSRD
+preplace port port-id_SCLK -pg 1 -lvl 5 -x 1870 -y 650 -defaultsOSRD
+preplace port port-id_CS -pg 1 -lvl 5 -x 1870 -y 580 -defaultsOSRD
 preplace port port-id_en -pg 1 -lvl 0 -x -20 -y 590 -defaultsOSRD
 preplace port port-id_rst -pg 1 -lvl 0 -x -20 -y 500 -defaultsOSRD
 preplace port port-id_clk -pg 1 -lvl 0 -x -20 -y 530 -defaultsOSRD
-preplace inst axi_bram_ctrl_0 -pg 1 -lvl 4 -x 1230 -y 340 -defaultsOSRD
-preplace inst axi_bram_ctrl_0_bram -pg 1 -lvl 5 -x 1610 -y 410 -defaultsOSRD
-preplace inst IMU_to_Bram -pg 1 -lvl 4 -x 1230 -y 550 -defaultsOSRD
-preplace inst smartconnect_0 -pg 1 -lvl 3 -x 870 -y 100 -defaultsOSRD
-preplace inst processing_system7_0 -pg 1 -lvl 4 -x 1230 -y 130 -defaultsOSRD
-preplace inst proc_sys_reset_0 -pg 1 -lvl 2 -x 540 -y 150 -defaultsOSRD
-preplace inst imu_cnn_0 -pg 1 -lvl 1 -x 190 -y -50 -defaultsOSRD
-preplace netloc CTRL_0_MOSI 1 4 2 NJ 620 NJ
-preplace netloc CTRL_0_SCLK 1 4 2 NJ 600 1730J
-preplace netloc CTRL_0_cs 1 4 2 NJ 580 NJ
-preplace netloc MISO_0_1 1 0 4 NJ 560 N 560 NJ 560 NJ
-preplace netloc bram_writer_0_bram_addr 1 4 1 1440 380n
-preplace netloc bram_writer_0_bram_din 1 4 1 1480 420n
-preplace netloc bram_writer_0_bram_en 1 4 1 1460 440n
-preplace netloc bram_writer_0_bram_we 1 4 1 1490 480n
-preplace netloc clk_1_1 1 0 5 NJ 530 N 530 NJ 530 1020 670 1470
-preplace netloc clk_wiz_clk_out1 1 0 5 0 40 360 250 720 190 1020 240 1450
-preplace netloc en_1 1 0 4 NJ 590 370 580 NJ 580 NJ
-preplace netloc processing_system7_0_FCLK_RESET0_N 1 1 4 370 260 730J 250 NJ 250 1440
-preplace netloc rst_0_1 1 0 5 NJ 500 N 500 NJ 500 1000 420 1450J
-preplace netloc rst_clk_wiz_50M_peripheral_aresetn 1 0 4 10 270 N 270 710 360 NJ
-preplace netloc axi_bram_ctrl_0_BRAM_PORTA 1 4 1 N 340
-preplace netloc imu_cnn_0_m_axi_gmem 1 1 2 NJ -60 710
-preplace netloc processing_system7_0_DDR 1 4 2 NJ 80 NJ
-preplace netloc processing_system7_0_FIXED_IO 1 4 2 1470J 110 NJ
-preplace netloc processing_system7_0_M_AXI_GP0 1 2 3 740 260 NJ 260 1470
-preplace netloc smartconnect_0_M00_AXI 1 3 1 1010 80n
-preplace netloc smartconnect_0_M01_AXI 1 0 4 20 30 360J 10 NJ 10 1000
-preplace netloc smartconnect_0_M02_AXI 1 3 1 N 120
-levelinfo -pg 1 -20 190 540 870 1230 1610 1750
-pagesize -pg 1 -db -bbox -sgen -110 -130 1860 680
+preplace inst axi_bram_ctrl_0 -pg 1 -lvl 3 -x 1240 -y 340 -defaultsOSRD
+preplace inst axi_bram_ctrl_0_bram -pg 1 -lvl 4 -x 1670 -y 410 -defaultsOSRD
+preplace inst IMU_to_Bram -pg 1 -lvl 3 -x 1240 -y 550 -defaultsOSRD
+preplace inst smartconnect_0 -pg 1 -lvl 2 -x 880 -y 100 -defaultsOSRD
+preplace inst processing_system7_0 -pg 1 -lvl 3 -x 1240 -y 130 -defaultsOSRD
+preplace inst proc_sys_reset_0 -pg 1 -lvl 1 -x 540 -y 150 -defaultsOSRD
+preplace inst imu_cnn_0 -pg 1 -lvl 4 -x 1670 -y 180 -defaultsOSRD
+preplace netloc CTRL_0_MOSI 1 3 2 NJ 620 NJ
+preplace netloc CTRL_0_SCLK 1 3 2 NJ 600 1850J
+preplace netloc CTRL_0_cs 1 3 2 NJ 580 NJ
+preplace netloc MISO_0_1 1 0 3 NJ 560 NJ 560 NJ
+preplace netloc bram_writer_0_bram_addr 1 3 1 1460 380n
+preplace netloc bram_writer_0_bram_din 1 3 1 1490 420n
+preplace netloc bram_writer_0_bram_en 1 3 1 1470 440n
+preplace netloc bram_writer_0_bram_we 1 3 1 1500 480n
+preplace netloc clk_1_1 1 0 4 NJ 530 NJ 530 1010 670 1480
+preplace netloc clk_wiz_clk_out1 1 0 4 370 250 740 270 1030 250 1480
+preplace netloc en_1 1 0 3 NJ 590 NJ 590 1030J
+preplace netloc processing_system7_0_FCLK_RESET0_N 1 0 4 360 -10 NJ -10 NJ -10 1460
+preplace netloc rst_0_1 1 0 4 NJ 500 NJ 500 1010 420 1450J
+preplace netloc rst_clk_wiz_50M_peripheral_aresetn 1 1 3 750 260 1010J 260 1500
+preplace netloc axi_bram_ctrl_0_BRAM_PORTA 1 3 1 N 340
+preplace netloc processing_system7_0_DDR 1 3 2 NJ 80 NJ
+preplace netloc processing_system7_0_FIXED_IO 1 3 2 NJ 100 1850J
+preplace netloc processing_system7_0_M_AXI_GP0 1 1 3 750 10 NJ 10 1450
+preplace netloc smartconnect_0_M00_AXI 1 2 1 1020 80n
+preplace netloc smartconnect_0_M02_AXI 1 2 1 N 120
+preplace netloc imu_cnn_0_m_axi_gmem 1 1 4 740 0 NJ 0 NJ 0 1840
+preplace netloc smartconnect_0_M01_AXI 1 2 2 1010J 240 1490
+levelinfo -pg 1 -20 540 880 1240 1670 1870
+pagesize -pg 1 -db -bbox -sgen -110 -130 1980 680
 "
 }
 0
