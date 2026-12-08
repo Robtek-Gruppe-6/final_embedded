@@ -8,8 +8,8 @@ SAMPLE_RATE_HZ = 100
 GRAVITY_M_S2 = 9.81
 GRAVITY_WORLD = np.array([0.0, 0.0, -GRAVITY_M_S2])
 WORLD_UP = np.array([0.0, 0.0, 1.0])
-IMU_FIELDS = ("AX", "AY", "AZ", "GX", "GY", "GZ")
-BASE_DIR = Path(__file__).resolve().parent
+IMU_FIELDS = ("TIME", "AX", "AY", "AZ", "GX", "GY", "GZ", "LABEL")
+BASE_DIR = Path("/home/zenith/Documents/University/7.Semester/EMS/Exercises/Final/final_embedded/final_embedded/python_scripts/dataset")
 
 
 def read_imu_file(path: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -22,11 +22,11 @@ def read_imu_file(path: Path) -> tuple[np.ndarray, np.ndarray]:
             if not line or line.startswith("#"):
                 continue
 
-            fields = line.split()
+            fields = line.split(",")
             if len(fields) != len(IMU_FIELDS):
                 raise ValueError(
                     f"{path}:{line_number}: expected labeled "
-                    "AX, AY, AZ, GX, GY, GZ values"
+                    f"{', '.join(IMU_FIELDS)} values"
                 )
 
             values_by_name = {}
@@ -175,12 +175,12 @@ def main() -> None:
     parser.add_argument(
         "--input-dir",
         type=Path,
-        default=BASE_DIR / "dataset" / "synthetic_txt",
+        default=BASE_DIR / "augmented_development_v3" / "stroke",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=BASE_DIR / "dataset_coords_v2",
+        default=BASE_DIR / "dataset" / "augmented_development_v3" / "positions",
     )
     parser.add_argument(
         "--sample-rate",
@@ -203,9 +203,9 @@ def main() -> None:
     if not args.input_dir.is_dir():
         parser.error(f"input directory does not exist: {args.input_dir}")
 
-    files = sorted(args.input_dir.rglob("*.txt"))
+    files = sorted(args.input_dir.rglob("*.csv"))
     if not files:
-        parser.error(f"no TXT files found in {args.input_dir}")
+        parser.error(f"no CSV files found in {args.input_dir}")
 
     for input_path in files:
         relative_path = input_path.relative_to(args.input_dir)
