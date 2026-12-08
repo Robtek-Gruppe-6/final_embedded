@@ -16,7 +16,7 @@ SHAPES = ["circle", "square", "triangle", "stroke", "idle"]
 
 parser = argparse.ArgumentParser(
     prog="data_recorder_buttons",
-    description="Record UART data using Start and Stop buttons.",
+    description="Record UART data using a single Start/Stop button.",
 )
 parser.add_argument("--shape", required=True, choices=SHAPES)
 args = parser.parse_args()
@@ -24,6 +24,7 @@ shape = args.shape
 
 commands = queue.Queue()
 statuses = queue.Queue()
+recording_active = False
 
 
 def next_filename():
@@ -130,20 +131,19 @@ def record_from_serial():
         ser.close()
 
 
-def start_recording():
-    commands.put("start")
-    start_button.config(state=tk.DISABLED)
-    stop_button.config(state=tk.DISABLED)
-    status_text.set("Starting recording...")
-
-
-def stop_recording():
-    commands.put("stop")
-    stop_button.config(state=tk.DISABLED)
-    status_text.set("Stopping recording...")
+def toggle_recording():
+    toggle_button.config(state=tk.DISABLED)
+    if recording_active:
+        commands.put("stop")
+        status_text.set("Stopping recording...")
+    else:
+        commands.put("start")
+        status_text.set("Starting recording...")
 
 
 def poll_status():
+    global recording_active
+
     while True:
         try:
             status, details = statuses.get_nowait()
@@ -151,14 +151,16 @@ def poll_status():
             break
 
         if status == "recording":
+            recording_active = True
             status_text.set(f"Recording to {details}")
-            stop_button.config(state=tk.NORMAL)
+            toggle_button.config(text="Stop recording", state=tk.NORMAL)
         elif status == "stopped":
             filename, sample_count, duration = details
+            recording_active = False
             status_text.set(
                 f"Saved {filename} ({sample_count} samples, {duration:.2f} s)"
             )
-            start_button.config(state=tk.NORMAL)
+            toggle_button.config(text="Start recording", state=tk.NORMAL)
         elif status == "error":
             messagebox.showerror("Recording failed", details)
             root.destroy()
@@ -168,8 +170,7 @@ def poll_status():
 
 
 def close_window():
-    start_button.config(state=tk.DISABLED)
-    stop_button.config(state=tk.DISABLED)
+    toggle_button.config(state=tk.DISABLED)
     commands.put("shutdown")
     worker.join()
     root.destroy()
@@ -183,20 +184,10 @@ tk.Label(root, textvariable=status_text, wraplength=420).pack(
     padx=20, pady=8
 )
 
-button_frame = tk.Frame(root)
-button_frame.pack(padx=20, pady=(8, 20))
-start_button = tk.Button(
-    button_frame, text="Start recording", command=start_recording, width=18
+toggle_button = tk.Button(
+    root, text="Start recording", command=toggle_recording, width=22
 )
-start_button.pack(side=tk.LEFT, padx=6)
-stop_button = tk.Button(
-    button_frame,
-    text="Stop recording",
-    command=stop_recording,
-    width=18,
-    state=tk.DISABLED,
-)
-stop_button.pack(side=tk.LEFT, padx=6)
+toggle_button.pack(padx=20, pady=(8, 20))
 
 worker = threading.Thread(target=record_from_serial, daemon=False)
 worker.start()

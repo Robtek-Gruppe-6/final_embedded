@@ -16,14 +16,14 @@ To run the data reader script:
 
 shape can be circle, triangle, square, stroke, or idle.
 
-To record with Start and Stop buttons instead, run:
+To record with one button that toggles between Start and Stop, run:
 
 ```powershell
 .\.venv-cnn\Scripts\python.exe data_recorder_buttons.py --shape <shape>
 ```
 
-Click **Start recording** to create a new CSV file and **Stop recording** to
-finish it.
+Click **Start recording** to create a new CSV file, then click the same button
+(now labeled **Stop recording**) to finish it.
 
 ```powershell
 .\.venv-cnn\Scripts\python.exe data_recorder_buttons.py --shape <shape>
