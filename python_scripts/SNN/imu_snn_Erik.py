@@ -46,7 +46,7 @@ TEST_SPLIT = 0.15
 
 # Training settings
 BATCH_SIZE = 32
-EPOCHS = 10
+EPOCHS = 25
 LEARNING_RATE = 0.001
 PATIENCE = 5
 
@@ -67,11 +67,15 @@ FEATURE_COLUMNS = [
 # SNN CONFIGURATION
 # ============================================================
 SEED = 42
-T_STEPS = SEQUENCE_LENGTH
+POOL_SIZE = 4
+T_STEPS = SEQUENCE_LENGTH // POOL_SIZE
 N_FEATURES = NUM_CHANNELS
 HIDDEN1, HIDDEN2 = 64, 32
 BETA = 0.9
 THRESHOLD = 1.0
+
+DROPOUT = 0.20
+
 WEIGHT_SCALE = 128  # Weight quantization only; NOT the input data scale.
 # Optional SNN-only regularizer; zero for a CNN-like classification objective.
 SPIKE_PENALTY_WEIGHT = 0.0
@@ -386,21 +390,42 @@ def normalize_data(X_train, X_val, X_test):
 class IMUSNNMLP(nn.Module):
     def __init__(self):
         super().__init__()
+
         self.fc1 = nn.Linear(N_FEATURES, HIDDEN1)
         self.fc2 = nn.Linear(HIDDEN1, HIDDEN2)
         self.fc3 = nn.Linear(HIDDEN2, NUM_CLASSES)
-        # Explicitly preserve the original snn.Leaky defaults for HLS parity.
-        options = dict(beta=BETA, threshold=THRESHOLD,
-                       spike_grad=surrogate.fast_sigmoid(),
-                       reset_mechanism='subtract', reset_delay=True)
+
+        # Dropout layers
+        self.dropout1 = nn.Dropout(p=DROPOUT)
+        self.dropout2 = nn.Dropout(p=DROPOUT)
+
+        options = dict(
+            beta=BETA,
+            threshold=THRESHOLD,
+            spike_grad=surrogate.fast_sigmoid(),
+            reset_mechanism='subtract',
+            reset_delay=True
+        )
+
         self.lif1 = snn.Leaky(**options)
         self.lif2 = snn.Leaky(**options)
         self.lif3 = snn.Leaky(**options)
 
     def forward(self, x, return_spike_stats=False):
         # x: [batch, 384, 6]; one six-channel sample per SNN timestep.
-        if x.ndim != 3 or x.shape[1:] != (T_STEPS, N_FEATURES):
-            raise ValueError(f'Expected [batch,{T_STEPS},{N_FEATURES}], got {tuple(x.shape)}')
+        if x.ndim != 3 or x.shape[1:] != (SEQUENCE_LENGTH, N_FEATURES):
+            raise ValueError(
+            f'Expected [batch,{SEQUENCE_LENGTH},{N_FEATURES}], '
+            f'got {tuple(x.shape)}'
+        )
+
+        # Temporal average pooling: 384 -> 96 timesteps
+        x = x.reshape(
+            x.size(0),
+            T_STEPS,
+            POOL_SIZE,
+            N_FEATURES
+        ).mean(dim=2)
         m1 = x.new_zeros((x.size(0), HIDDEN1))
         m2 = x.new_zeros((x.size(0), HIDDEN2))
         m3 = x.new_zeros((x.size(0), NUM_CLASSES))
@@ -410,14 +435,29 @@ class IMUSNNMLP(nn.Module):
         # Vectorize the independent first-layer projections across time.
         # LIF membrane updates remain sequential, as in the original network.
         cur1 = self.fc1(x)
+
+
         for t in range(T_STEPS):
+
+            # Hidden layer 1
             s1, m1 = self.lif1(cur1[:, t, :], m1)
-            s2, m2 = self.lif2(self.fc2(s1), m2)
-            s3, m3 = self.lif3(self.fc3(s2), m3)
-            # Original SNN decision rule: average output membrane potential.
+            s1_drop = self.dropout1(s1)
+
+            # Hidden layer 2
+            s2, m2 = self.lif2(self.fc2(s1_drop), m2)
+            s2_drop = self.dropout2(s2)
+
+            # Output layer
+            s3, m3 = self.lif3(self.fc3(s2_drop), m3)
+
             logits_sum = logits_sum + m3
+
             if return_spike_stats:
-                spikes = spikes + torch.stack((s1.sum(1), s2.sum(1), s3.sum(1)), dim=1)
+                spikes = spikes + torch.stack(
+                    (s1.sum(1), s2.sum(1), s3.sum(1)),
+                    dim=1
+            )
+
         logits = logits_sum / T_STEPS
         return (logits, spikes) if return_spike_stats else logits
 
@@ -612,7 +652,7 @@ def main():
                     window_stride=WINDOW_STRIDE, detrend_channels=DETREND_CHANNELS,
                     normalization_mean=mean.tolist(), normalization_std=std.tolist(),
                     beta=BETA, threshold=THRESHOLD, reset_mechanism='subtract', reset_delay=True,
-                    output_rule='mean output membrane potential over 384 steps',
+                    output_rule=f'mean output membrane potential over {T_STEPS} steps',
                     weight_order='out,in', weight_scale=WEIGHT_SCALE,
                     batch_size=args.batch_size, epochs=args.epochs, learning_rate=args.lr,
                     patience=args.patience, spike_penalty_weight=SPIKE_PENALTY_WEIGHT,

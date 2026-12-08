@@ -1,6 +1,6 @@
 {
   "input_shape": [
-    384,
+    96,
     6
   ],
   "class_names": [
@@ -45,16 +45,16 @@
   "threshold": 1.0,
   "reset_mechanism": "subtract",
   "reset_delay": true,
-  "output_rule": "mean output membrane potential over 384 steps",
+  "output_rule": "mean output membrane potential over 96 steps",
   "weight_order": "out,in",
   "weight_scale": 128,
   "batch_size": 32,
-  "epochs": 10,
+  "epochs": 25,
   "learning_rate": 0.001,
   "patience": 5,
   "spike_penalty_weight": 0.0,
   "training_time_augmentation": false,
-  "test_loss": 1.2691419657545668,
-  "test_accuracy": 0.6689124157844081,
+  "test_loss": 1.386625490454018,
+  "test_accuracy": 0.7122232916265641,
   "snntorch_version": "0.9.4"
 }
