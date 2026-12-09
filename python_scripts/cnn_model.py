@@ -20,7 +20,7 @@ from sklearn.utils.class_weight import compute_class_weight  # CHANGED: new impo
 
 
 #CONFIG
-ROOT = Path(__file__).resolve().parent / "dataset" / "augmented_development_v3"
+ROOT = Path(__file__).resolve().parent / "dataset" / "augmented_development_v4"
 
 print(ROOT)
 
@@ -45,6 +45,7 @@ VALIDATION_SPLIT = 0.20
 TEST_SPLIT = 0.20
 
 # Training
+SEED = 1492745663  # Set to None to use a fresh random seed each run.
 BATCH_SIZE = 32
 EPOCHS = 60
 LEARNING_RATE = 0.0005
@@ -77,7 +78,7 @@ WINDOW_STRIDE = 25
 DETREND_CHANNELS = (0, 1, 2)
 
 # Training-set augmentation (time shift + time warp + per-channel gain + noise)
-AUGMENT_COPIES = 1       # 0 disables
+AUGMENT_COPIES = 0       # 0 disables
 AUGMENT_MAX_SHIFT = 32       # samples, +/-
 AUGMENT_WARP_RANGE = (0.8, 1.25)
 AUGMENT_SCALE_RANGE = (0.8, 1.2)
@@ -100,6 +101,7 @@ def load_dataset():
     y = []
     source_files = []
     source_groups = []
+    source_splits = []
 
     csv_files = []
     for class_name in CLASS_NAMES:
@@ -119,6 +121,8 @@ def load_dataset():
 
     manifest_path = ROOT / "manifest.csv"
     manifest_groups = {}
+    manifest_splits = {}
+    explicit_split_manifest = False
     if manifest_path.is_file():
         manifest = pd.read_csv(manifest_path)
         required_manifest_columns = {"csv_path", "label", "parent_path"}
@@ -127,6 +131,15 @@ def load_dataset():
                 f"{manifest_path} must contain "
                 f"{sorted(required_manifest_columns)}"
             )
+
+        explicit_split_manifest = (
+            "split" in manifest.columns
+            and set(manifest["split"].dropna().astype(str).str.lower()).issubset(
+                {"train", "validation", "test"}
+            )
+            and set(manifest["split"].dropna().astype(str).str.lower())
+            == {"train", "validation", "test"}
+        )
 
         for row in manifest.itertuples(index=False):
             csv_path = str(row.csv_path).replace("\\", "/")
@@ -140,6 +153,18 @@ def load_dataset():
                 )
             manifest_groups[csv_path] = group
             manifest_groups.setdefault(parent_path, group)
+            if explicit_split_manifest:
+                manifest_splits[csv_path] = str(row.split).strip().lower()
+
+        if explicit_split_manifest:
+            discovered_paths = {path.relative_to(ROOT).as_posix() for path in csv_files}
+            if discovered_paths != set(manifest_splits):
+                missing = sorted(discovered_paths - set(manifest_splits))
+                stale = sorted(set(manifest_splits) - discovered_paths)
+                raise ValueError(
+                    "Manifest split assignments must cover exactly the CSVs "
+                    f"under {ROOT}. Missing={missing[:5]}, stale={stale[:5]}"
+                )
 
     augmented_files = [
         path for path in csv_files if "_aug_" in path.stem.lower()
@@ -274,6 +299,10 @@ def load_dataset():
 
             source_files.append(relative_path)
             source_groups.append(source_group)
+            source_splits.append(
+                manifest_splits.get(relative_path, "")
+                if explicit_split_manifest else ""
+            )
 
     print()
 
@@ -298,7 +327,7 @@ def load_dataset():
         count = np.sum(y == class_index)
         print(f"{class_name}: {count} windows")
 
-    return X, y, source_files, source_groups
+    return X, y, source_files, source_groups, source_splits
 
 
 # CHANGED: new function
@@ -313,7 +342,7 @@ def remove_window_mean(X):
     return X
 
 
-def split_dataset(X, y, source_groups):
+def split_dataset(X, y, source_groups, source_splits=None, seed=42):
 
     if not np.isclose(
         TRAIN_SPLIT + VALIDATION_SPLIT + TEST_SPLIT,
@@ -322,31 +351,49 @@ def split_dataset(X, y, source_groups):
         raise ValueError("Train, validation, and test splits must sum to 1.")
 
     groups = np.asarray(source_groups)
-    test_splitter = GroupShuffleSplit(
-        n_splits=1,
-        test_size=TEST_SPLIT,
-        random_state=42
+    has_explicit_splits = (
+        source_splits is not None
+        and set(source_splits) == {"train", "validation", "test"}
     )
-    train_val_indices, test_indices = next(
-        test_splitter.split(X, y, groups=groups)
-    )
-
-    train_fraction = TRAIN_SPLIT / (TRAIN_SPLIT + VALIDATION_SPLIT)
-    train_val_splitter = GroupShuffleSplit(
-        n_splits=1,
-        train_size=train_fraction,
-        random_state=43
-    )
-    train_local_indices, val_local_indices = next(
-        train_val_splitter.split(
-            X[train_val_indices],
-            y[train_val_indices],
-            groups=groups[train_val_indices]
+    if has_explicit_splits:
+        splits = np.asarray(source_splits)
+        group_splits = {}
+        for group, split in zip(groups, splits):
+            previous = group_splits.setdefault(group, split)
+            if previous != split:
+                raise ValueError(
+                    f"Source group {group} appears in multiple manifest splits."
+                )
+        train_indices = np.flatnonzero(splits == "train")
+        val_indices = np.flatnonzero(splits == "validation")
+        test_indices = np.flatnonzero(splits == "test")
+        print("Using train/validation/test assignments from manifest.")
+    else:
+        test_splitter = GroupShuffleSplit(
+            n_splits=1,
+            test_size=TEST_SPLIT,
+            random_state=seed
         )
-    )
+        train_val_indices, test_indices = next(
+            test_splitter.split(X, y, groups=groups)
+        )
 
-    train_indices = train_val_indices[train_local_indices]
-    val_indices = train_val_indices[val_local_indices]
+        train_fraction = TRAIN_SPLIT / (TRAIN_SPLIT + VALIDATION_SPLIT)
+        train_val_splitter = GroupShuffleSplit(
+            n_splits=1,
+            train_size=train_fraction,
+            random_state=seed + 1
+        )
+        train_local_indices, val_local_indices = next(
+            train_val_splitter.split(
+                X[train_val_indices],
+                y[train_val_indices],
+                groups=groups[train_val_indices]
+            )
+        )
+
+        train_indices = train_val_indices[train_local_indices]
+        val_indices = train_val_indices[val_local_indices]
 
     for split_name, indices in (
         ("training", train_indices),
@@ -402,11 +449,11 @@ def normalize_data(X_train, X_val, X_test):
 
 # CHANGED: body replaced (time shift + time warp + per-channel gain + noise);
 # it is now actually called from main(), on the normalized training set only.
-def augment_training_data(X, y):
+def augment_training_data(X, y, seed=42):
     if AUGMENT_COPIES <= 0:
         return X, y
 
-    rng = np.random.default_rng(42)
+    rng = np.random.default_rng(seed)
     n, length, channels = X.shape
     base = np.arange(length, dtype=np.float32)[None, :]
     rows = np.arange(n)[:, None]
@@ -582,8 +629,18 @@ def build():
 
 
 def main():
+    # Resolve None once so every random operation in this run shares one seed.
+    run_seed = SEED
+    if run_seed is None:
+        run_seed = int(
+            np.random.SeedSequence().generate_state(1, dtype=np.uint32)[0]
+            % (2**32 - 2)
+        )
+    tf.keras.utils.set_random_seed(run_seed)
+    print(f"Training seed: {run_seed}")
+
     # Load recordings
-    X, y, dataset_files, source_groups = load_dataset()
+    X, y, dataset_files, source_groups, source_splits = load_dataset()
 
     # CHANGED: remove each window's own mean on the accelerometer channels
     X = remove_window_mean(X)
@@ -592,7 +649,9 @@ def main():
     X_train, X_val, X_test, y_train, y_val, y_test = split_dataset(
         X,
         y,
-        source_groups
+        source_groups,
+        source_splits,
+        seed=run_seed
     )
 
     # Normalize sensor data
@@ -612,10 +671,10 @@ def main():
         classes=np.arange(NUM_CLASSES),
         y=y_train
     )
-    class_weight = {i: float(w) for i, w in enumerate(class_weights)}
+    class_weight = {i: float(w ** 0.5   ) for i, w in enumerate(class_weights)}
     print("Class weights:", {CLASS_NAMES[i]: round(w, 2) for i, w in class_weight.items()})
 
-    X_train, y_train = augment_training_data(X_train, y_train)
+    X_train, y_train = augment_training_data(X_train, y_train, seed=run_seed)
 
     print("Training shape:", X_train.shape)
     print("Validation shape:", X_val.shape)
@@ -646,7 +705,7 @@ def main():
         validation_data=(X_val, y_val),
         epochs=EPOCHS,
         batch_size=BATCH_SIZE,
-        #class_weight=class_weight,
+        class_weight=class_weight,
         callbacks=[early_stopping]
     )
 
@@ -664,6 +723,14 @@ def main():
     print(f"Test accuracy: {test_accuracy:.4f}")
     print("Test confusion matrix (rows=true, columns=predicted):")
     print(confusion_matrix(y_test, test_predictions, labels=range(NUM_CLASSES)))
+    normalized_confusion = confusion_matrix(
+        y_test,
+        test_predictions,
+        labels=range(NUM_CLASSES),
+        normalize="true"
+    )
+    print("Test normalized confusion matrix (rows=true class proportions):")
+    print(np.array2string(normalized_confusion, precision=3, suppress_small=True))
     print(
         classification_report(
             y_test,
