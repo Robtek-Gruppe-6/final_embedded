@@ -62,5 +62,5 @@ vivado/build/
 *.venv-cnn313
 /python_scripts/dataset/
 /python_scripts/weights_c_style/dataset_inputs.txt
-
+/python_scripts/dataset/augmented_train_v4/
 /python_scripts/dataset/augmented_train_v3/
