@@ -43,8 +43,8 @@ VALIDATION_SPLIT = 0.15
 TEST_SPLIT = 0.15
 
 # Training settings
-BATCH_SIZE = 128
-EPOCHS = 40
+BATCH_SIZE = 32
+EPOCHS = 100
 LEARNING_RATE = 0.001
 PATIENCE = 5
 DROPOUT_RATE = 0.2
@@ -64,9 +64,8 @@ FEATURE_COLUMNS = [
 # ============================================================
 # SNN CONFIGURATION
 # ============================================================
-SEED = 42
+SEED = 99
 POOL_SIZE = 4
-T_STEPS = SEQUENCE_LENGTH #// POOL_SIZE
 N_FEATURES = NUM_CHANNELS
 HIDDEN1, HIDDEN2 = 64, 32
 BETA = 0.9
@@ -262,6 +261,21 @@ def resample_recording(timestamps, sensor_data):
     return resampled
 
 
+def temporal_average_pool(X, pool_size):
+    """Average adjacent timesteps; a size of 1 leaves the input unchanged."""
+    if X.ndim != 3:
+        raise ValueError("Expected data with shape [samples, timesteps, channels].")
+    if pool_size < 1 or X.shape[1] % pool_size:
+        raise ValueError("Pool size must be positive and divide the timestep count.")
+    if pool_size == 1:
+        return X
+
+    time_steps = X.shape[1] // pool_size
+    return X.reshape(
+        X.shape[0], time_steps, pool_size, X.shape[2]
+    ).mean(axis=2)
+
+
 def remove_window_mean(X):
     # Remove each window's average from the selected channels.
     # This reduces gravity and orientation offsets in accelerometer data.
@@ -361,8 +375,12 @@ def normalize_data(X_train, X_val, X_test):
 # SNN MODEL, TRAINING AND FPGA EXPORT
 # ============================================================
 class IMUSNNMLP(nn.Module):
-    def __init__(self):
+    def __init__(self, pool_size):
         super().__init__()
+        if pool_size < 1 or SEQUENCE_LENGTH % pool_size:
+            raise ValueError("Pool size must be positive and divide the sequence length.")
+        self.pool_size = pool_size
+        self.time_steps = SEQUENCE_LENGTH // pool_size
         self.fc1 = nn.Linear(N_FEATURES, HIDDEN1)
         self.fc2 = nn.Linear(HIDDEN1, HIDDEN2)
         self.fc3 = nn.Linear(HIDDEN2, NUM_CLASSES)
@@ -377,9 +395,12 @@ class IMUSNNMLP(nn.Module):
         self.lif3 = snn.Leaky(**options)
 
     def forward(self, x, return_spike_stats=False):
-        # x: [batch, 384, 6]; one six-channel sample per SNN timestep.
-        if x.ndim != 3 or x.shape[1:] != (T_STEPS, N_FEATURES):
-            raise ValueError(f'Expected [batch,{T_STEPS},{N_FEATURES}], got {tuple(x.shape)}')
+        # Input sequences are averaged into groups before reaching the model.
+        if x.ndim != 3 or x.shape[1:] != (self.time_steps, N_FEATURES):
+            raise ValueError(
+                f'Expected [batch,{self.time_steps},{N_FEATURES}], '
+                f'got {tuple(x.shape)}'
+            )
         m1 = x.new_zeros((x.size(0), HIDDEN1))
         m2 = x.new_zeros((x.size(0), HIDDEN2))
         m3 = x.new_zeros((x.size(0), NUM_CLASSES))
@@ -389,7 +410,7 @@ class IMUSNNMLP(nn.Module):
         # Compute the first layer for all timesteps at once.
         # Update each neuron's membrane one timestep at a time.
         cur1 = self.fc1(x)
-        for t in range(T_STEPS):
+        for t in range(self.time_steps):
             s1, m1 = self.lif1(cur1[:, t, :], m1)
             s2, m2 = self.lif2(self.fc2(self.dropout1(s1)), m2)
             s3, m3 = self.lif3(self.fc3(self.dropout2(s2)), m3)
@@ -397,7 +418,7 @@ class IMUSNNMLP(nn.Module):
             logits_sum = logits_sum + m3
             if return_spike_stats:
                 spikes = spikes + torch.stack((s1.sum(1), s2.sum(1), s3.sum(1)), dim=1)
-        logits = logits_sum / T_STEPS
+        logits = logits_sum / self.time_steps
         return (logits, spikes) if return_spike_stats else logits
 
 
@@ -488,11 +509,16 @@ def export_fpga(model, out, mean, std, normalized, y, files, test_indices, test_
         f.write('#ifndef SNN_FPGA_WEIGHTS_H\n#define SNN_FPGA_WEIGHTS_H\n#include <stdint.h>\n\n')
         f.write('// Weight order: [out][in]; divide integers by WEIGHT_SCALE.\n')
         f.write('// Input order: time-major, acc_x, acc_y, acc_z, gyro_x, gyro_y, gyro_z.\n')
-        for name, value in dict(T_STEPS=T_STEPS, N_FEATURES=N_FEATURES,
-                                INPUT_SIZE=T_STEPS*N_FEATURES, SAMPLE_RATE_HZ=SAMPLING_RATE,
+        for name, value in dict(T_STEPS=model.time_steps,
+                                POOL_SIZE=model.pool_size,
+                                RAW_T_STEPS=SEQUENCE_LENGTH,
+                                N_FEATURES=N_FEATURES,
+                                INPUT_SIZE=model.time_steps*N_FEATURES,
+                                SAMPLE_RATE_HZ=SAMPLING_RATE,
                                 NUM_CLASSES=NUM_CLASSES, HIDDEN1=HIDDEN1,
                                 HIDDEN2=HIDDEN2, WEIGHT_SCALE=WEIGHT_SCALE).items():
             f.write(f'#define {name} {value}\n')
+        f.write('// Average each group of POOL_SIZE raw timesteps before inference.\n')
         f.write(f'#define LIF_BETA {c_float(BETA)}\n#define LIF_THRESHOLD {c_float(THRESHOLD)}\n')
         f.write('// LIF reset: subtract, delayed by one timestep; output: mean membrane.\n')
         f.write('// Class indices: ' + ', '.join(f'{i}={n}' for i,n in enumerate(CLASS_NAMES)) + '\n')
@@ -531,10 +557,21 @@ def main():
     parser.add_argument('--batch-size', type=int, default=BATCH_SIZE)
     parser.add_argument('--lr', type=float, default=LEARNING_RATE)
     parser.add_argument('--patience', type=int, default=PATIENCE)
+    parser.add_argument(
+        '--pool-size',
+        type=int,
+        default=POOL_SIZE,
+        help='Average this many adjacent timesteps (1 disables pooling)'
+    )
     parser.add_argument('--output', type=Path, default=OUT_DIR)
     args = parser.parse_args()
     if min(args.epochs, args.batch_size, args.patience) < 1 or args.lr <= 0:
         parser.error('epochs, batch-size, patience and lr must be positive')
+    if args.pool_size < 1 or SEQUENCE_LENGTH % args.pool_size:
+        parser.error(
+            f'pool-size must be positive and divide the sequence length '
+            f'({SEQUENCE_LENGTH})'
+        )
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(SEED)
@@ -542,6 +579,10 @@ def main():
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     print('Device:', device, '| dataset:', ROOT)
     print(f'Epochs: {args.epochs} | Batch size: {args.batch_size} | LR: {args.lr} | Patience: {args.patience}')
+    print(
+        f'Temporal average pool size: {args.pool_size} '
+        f'({SEQUENCE_LENGTH // args.pool_size} SNN timesteps)'
+    )
     print('Training-time augmentation: disabled')
 
     # Same preprocessing and group splits as the CNN (sort its CSV file lists too).
@@ -552,6 +593,10 @@ def main():
     X_train, X_val, X_test, mean, std = normalize_data(X_train, X_val, X_test)
     normalized = ((X - mean) / std).astype(np.float32)
     del X
+    X_train = temporal_average_pool(X_train, args.pool_size)
+    X_val = temporal_average_pool(X_val, args.pool_size)
+    X_test = temporal_average_pool(X_test, args.pool_size)
+    normalized = temporal_average_pool(normalized, args.pool_size)
     class_weights = compute_class_weight('balanced', classes=np.arange(NUM_CLASSES), y=y_train)
     # Use only the windows already present in the dataset.
     print('Class weights:', {name: round(float(w), 2) for name, w in zip(CLASS_NAMES, class_weights)})
@@ -562,7 +607,7 @@ def main():
     test_loader = make_loader(X_test, y_test, args.batch_size, False, device)
     del X_train, X_val, X_test
 
-    model = IMUSNNMLP().to(device)
+    model = IMUSNNMLP(args.pool_size).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
     # Keras class_weight uses per-sample weights and divides by batch size.
     criterion = nn.CrossEntropyLoss(reduction='none')
@@ -702,14 +747,19 @@ def main():
     report = classification_report(y_test, predictions, labels=range(NUM_CLASSES), target_names=CLASS_NAMES, zero_division=0)
     cm = confusion_matrix(y_test, predictions, labels=range(NUM_CLASSES))
     print(f'Test loss: {test_loss:.4f}\nTest accuracy: {test_acc:.4f}\n{cm}\n{report}')
-    metadata = dict(input_shape=[T_STEPS,N_FEATURES], class_names=CLASS_NAMES,
+    metadata = dict(
+                    input_shape=[model.time_steps,N_FEATURES],
+                    raw_input_shape=[SEQUENCE_LENGTH,N_FEATURES],
+                    pool_size=model.pool_size,
+                    pooling='temporal average',
+                    class_names=CLASS_NAMES,
                     feature_columns=FEATURE_COLUMNS, sample_rate_hz=SAMPLING_RATE,
                     resampling_method='linear interpolation over recording timestamps',
                     resampled_length=WINDOW_SIZE, windows_per_recording=1,
                     detrend_channels=DETREND_CHANNELS,
                     normalization_mean=mean.tolist(), normalization_std=std.tolist(),
                     beta=BETA, threshold=THRESHOLD, reset_mechanism='subtract', reset_delay=True,
-                    output_rule='mean output membrane potential over 384 steps',
+                    output_rule=f'mean output membrane potential over {model.time_steps} steps',
                     weight_order='out,in', weight_scale=WEIGHT_SCALE,
                     dropout_rate=DROPOUT_RATE,
                     batch_size=args.batch_size, epochs=args.epochs, learning_rate=args.lr,
