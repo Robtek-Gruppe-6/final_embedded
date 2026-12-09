@@ -24,7 +24,7 @@ from sklearn.utils.class_weight import compute_class_weight
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = SCRIPT_DIR.parent
 
-ROOT = PROJECT_DIR / "dataset" / "augmented_train_v3"
+ROOT = PROJECT_DIR / "dataset3"
 OUT_DIR = SCRIPT_DIR / "snn_output_erik_magnus"
 
 NUM_CLASSES = 5
@@ -44,7 +44,7 @@ TEST_SPLIT = 0.15
 
 # Training settings
 BATCH_SIZE = 32
-EPOCHS = 100
+EPOCHS = 10
 LEARNING_RATE = 0.001
 PATIENCE = 5
 DROPOUT_RATE = 0.2
@@ -287,7 +287,9 @@ def remove_window_mean(X):
     return X
 
 
-def split_dataset(X, y, source_groups, *, return_indices=False):
+def split_dataset(
+    X, y, source_groups, is_augmented, *, return_indices=False
+):
 
     if not np.isclose(
         TRAIN_SPLIT + VALIDATION_SPLIT + TEST_SPLIT,
@@ -296,13 +298,25 @@ def split_dataset(X, y, source_groups, *, return_indices=False):
         raise ValueError("Train, validation, and test splits must sum to 1.")
 
     groups = np.asarray(source_groups)
+    is_augmented = np.asarray(is_augmented, dtype=bool)
+    if len(X) != len(y) or len(X) != len(groups) or len(X) != len(is_augmented):
+        raise ValueError("Data, labels, groups, and augmentation flags must match.")
+
+    original_indices = np.flatnonzero(~is_augmented)
+    if not len(original_indices):
+        raise ValueError("No original recordings are available for validation and test.")
+
     test_splitter = GroupShuffleSplit(
         n_splits=1,
         test_size=TEST_SPLIT,
         random_state=42
     )
-    train_val_indices, test_indices = next(
-        test_splitter.split(X, y, groups=groups)
+    train_val_local, test_local = next(
+        test_splitter.split(
+            X[original_indices],
+            y[original_indices],
+            groups=groups[original_indices]
+        )
     )
 
     train_fraction = TRAIN_SPLIT / (TRAIN_SPLIT + VALIDATION_SPLIT)
@@ -311,16 +325,21 @@ def split_dataset(X, y, source_groups, *, return_indices=False):
         train_size=train_fraction,
         random_state=43
     )
-    train_local_indices, val_local_indices = next(
+    train_original_local, val_local = next(
         train_val_splitter.split(
-            X[train_val_indices],
-            y[train_val_indices],
-            groups=groups[train_val_indices]
+            X[original_indices[train_val_local]],
+            y[original_indices[train_val_local]],
+            groups=groups[original_indices[train_val_local]]
         )
     )
 
-    train_indices = train_val_indices[train_local_indices]
-    val_indices = train_val_indices[val_local_indices]
+    original_train_indices = original_indices[
+        train_val_local[train_original_local]
+    ]
+    val_indices = original_indices[train_val_local[val_local]]
+    test_indices = original_indices[test_local]
+    train_groups = np.unique(groups[original_train_indices])
+    train_indices = np.flatnonzero(np.isin(groups, train_groups))
 
     for split_name, indices in (
         ("training", train_indices),
@@ -332,7 +351,7 @@ def split_dataset(X, y, source_groups, *, return_indices=False):
             missing_names = [CLASS_NAMES[i] for i in sorted(missing_classes)]
             raise ValueError(
                 f"The {split_name} split is missing classes {missing_names}. "
-                "Add more independent source recordings or change the split."
+                "Add more original source recordings or change the split."
             )
 
     X_train = X[train_indices]
@@ -346,6 +365,9 @@ def split_dataset(X, y, source_groups, *, return_indices=False):
     print("Training recordings:", len(set(groups[train_indices])))
     print("Validation recordings:", len(set(groups[val_indices])))
     print("Test recordings:", len(set(groups[test_indices])))
+    print("Training augmented recordings:", int(is_augmented[train_indices].sum()))
+    if is_augmented[val_indices].any() or is_augmented[test_indices].any():
+        raise RuntimeError("Validation and test splits must contain original recordings only.")
 
     result = (X_train, X_val, X_test, y_train, y_val, y_test)
     if return_indices:
@@ -583,13 +605,19 @@ def main():
         f'Temporal average pool size: {args.pool_size} '
         f'({SEQUENCE_LENGTH // args.pool_size} SNN timesteps)'
     )
-    print('Training-time augmentation: disabled')
+    print('On-the-fly augmentation: disabled; precomputed augmentation is training-only')
 
     # Same preprocessing and group splits as the CNN (sort its CSV file lists too).
     X, y, files, groups = load_dataset()
+    is_augmented = np.asarray(
+        ["_aug_" in Path(file).stem.lower() for file in files],
+        dtype=bool
+    )
     X = remove_window_mean(X)
     (X_train, X_val, X_test, y_train, y_val, y_test,
-     train_idx, val_idx, test_idx) = split_dataset(X, y, groups, return_indices=True)
+     train_idx, val_idx, test_idx) = split_dataset(
+        X, y, groups, is_augmented, return_indices=True
+    )
     X_train, X_val, X_test, mean, std = normalize_data(X_train, X_val, X_test)
     normalized = ((X - mean) / std).astype(np.float32)
     del X
@@ -765,6 +793,7 @@ def main():
                     batch_size=args.batch_size, epochs=args.epochs, learning_rate=args.lr,
                     patience=args.patience, spike_penalty_weight=SPIKE_PENALTY_WEIGHT,
                     training_time_augmentation=False,
+                    precomputed_augmentation_in_training=True,
                     test_loss=test_loss, test_accuracy=test_acc, snntorch_version=snn.__version__)
     torch.save(model.state_dict(), out / 'snn_mlp_dict.pt')
     torch.save(dict(model_state_dict=model.state_dict(), **metadata), out / 'snn_mlp_checkpoint.pt')
