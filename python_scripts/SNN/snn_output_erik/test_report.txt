@@ -1,18 +1,18 @@
-Test loss: 0.685315
-Test accuracy: 0.757688
-[[459   0  75  22  20]
- [ 10 752  23  63   2]
- [  5   3 325  63 252]
- [ 11  31  41 311 114]
- [  3   1   9  40 617]]
+Test loss: 0.844676
+Test accuracy: 0.741007
+[[193   0  19   4  27]
+ [  4  86   6   6   0]
+ [ 12   0 167  33  26]
+ [  2   5  20  62   4]
+ [  8   0  22  18 110]]
               precision    recall  f1-score   support
 
-      circle       0.94      0.80      0.86       576
-        idle       0.96      0.88      0.92       850
-      square       0.69      0.50      0.58       648
-      stroke       0.62      0.61      0.62       508
-    triangle       0.61      0.92      0.74       670
+      circle       0.88      0.79      0.84       243
+        idle       0.95      0.84      0.89       102
+      square       0.71      0.70      0.71       238
+      stroke       0.50      0.67      0.57        93
+    triangle       0.66      0.70      0.68       158
 
-    accuracy                           0.76      3252
-   macro avg       0.76      0.74      0.74      3252
-weighted avg       0.78      0.76      0.76      3252
+    accuracy                           0.74       834
+   macro avg       0.74      0.74      0.74       834
+weighted avg       0.76      0.74      0.75       834
