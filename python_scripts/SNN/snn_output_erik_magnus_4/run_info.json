@@ -1,0 +1,70 @@
+{
+  "input_shape": [
+    96,
+    6
+  ],
+  "raw_input_shape": [
+    384,
+    6
+  ],
+  "pool_size": 4,
+  "pooling": "temporal average",
+  "class_names": [
+    "circle",
+    "idle",
+    "square",
+    "stroke",
+    "triangle"
+  ],
+  "feature_columns": [
+    "acc_x",
+    "acc_y",
+    "acc_z",
+    "gyro_x",
+    "gyro_y",
+    "gyro_z"
+  ],
+  "sample_rate_hz": 100,
+  "resampling_method": "linear interpolation over recording timestamps",
+  "resampled_length": 384,
+  "windows_per_recording": 1,
+  "detrend_channels": [
+    0,
+    1,
+    2
+  ],
+  "normalization_mean": [
+    -6.476656100318223e-09,
+    -3.45314721261758e-10,
+    4.279750331903642e-09,
+    1.7605684995651245,
+    0.3771098852157593,
+    -0.16282851994037628
+  ],
+  "normalization_std": [
+    4.082452774047852,
+    2.0959999561309814,
+    3.6390743255615234,
+    44.66044616699219,
+    46.08315658569336,
+    37.6945686340332
+  ],
+  "beta": 0.9,
+  "threshold": 1.0,
+  "reset_mechanism": "subtract",
+  "reset_delay": true,
+  "output_rule": "mean output membrane potential over 96 steps",
+  "weight_order": "out,in",
+  "weight_scale": 128,
+  "dropout_rate": 0.2,
+  "batch_size": 16,
+  "epochs": 20,
+  "learning_rate": 0.001,
+  "patience": 5,
+  "spike_penalty_weight": 0.0,
+  "training_time_augmentation": false,
+  "precomputed_augmentation_in_training": true,
+  "test_loss": 0.6258479272646289,
+  "test_accuracy": 0.8024193548387096,
+  "snntorch_version": "0.9.4"
+}
