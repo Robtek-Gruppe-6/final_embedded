@@ -60,7 +60,6 @@ vivado/build/
 *.venv-snn
 *.venv-snn312
 *.venv-cnn313
-/python_scripts/dataset/
 /python_scripts/weights_c_style/dataset_inputs.txt
 /python_scripts/dataset/augmented_train_v3/
 /python_scripts/dataset/augmented_development_v4/
