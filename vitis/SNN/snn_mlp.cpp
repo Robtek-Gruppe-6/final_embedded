@@ -17,7 +17,7 @@ typedef ap_uint<1> spike_t;
 // LIF parameters
 // ---------------------------------------------------------------------------
 static const acc_t BETA_NUM = 115; // Corresponds to alpha = 0.9
-static const acc_t LIF_THRESHOLD = WEIGHT_SCALE;
+static const acc_t LIF_THRESHOLD_Q7 = WEIGHT_SCALE;
 
 // ---------------------------------------------------------------------------
 // Unroll factors
@@ -34,17 +34,17 @@ static spike_t lif_update(acc_t input_current, acc_t &mem)
 #pragma HLS INLINE
 
     // Determine reset from the previous membrane voltage.
-    spike_t previous_spike = (mem > LIF_THRESHOLD);
+    spike_t previous_spike = (mem > LIF_THRESHOLD_Q7);
 
     // Integrate current and apply the delayed reset.
     mem = ((mem * BETA_NUM) >> 7) + input_current;
 
     if (previous_spike) {
-        mem -= LIF_THRESHOLD;
+        mem -= LIF_THRESHOLD_Q7;
     }
 
     // Generate the current spike without immediately resetting mem.
-    return (mem > LIF_THRESHOLD) ? spike_t(1) : spike_t(0);
+    return (mem > LIF_THRESHOLD_Q7) ? spike_t(1) : spike_t(0);
 }
 
 // ============================================================================
