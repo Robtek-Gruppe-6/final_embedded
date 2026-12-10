@@ -11,7 +11,6 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GroupShuffleSplit
 import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
@@ -25,10 +24,6 @@ from sklearn.utils.class_weight import compute_class_weight
 # ============================================================
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = SCRIPT_DIR.parent
-
-ROOT = PROJECT_DIR / "dataset" / "augmented_development_v3"
-OUT_DIR = SCRIPT_DIR / "snn_output_erik"
-
 NUM_CLASSES = 5
 CLASS_NAMES = [
     "circle",
@@ -37,18 +32,20 @@ CLASS_NAMES = [
     "stroke",
     "triangle"
 ]
+ROOT = PROJECT_DIR / "dataset" / "augmented_development_v5"
+OUT_DIR = SCRIPT_DIR / "snn_output_erik"
+
+
 SAMPLING_RATE = 100
 SEQUENCE_LENGTH = 384
 NUM_CHANNELS = 6
-TRAIN_SPLIT = 0.70
-VALIDATION_SPLIT = 0.15
-TEST_SPLIT = 0.15
+# Train, validation and test assignments are taken from manifest.csv.
 
 # Training settings
 BATCH_SIZE = 32
 EPOCHS = 25
-LEARNING_RATE = 0.001
-PATIENCE = 5
+LEARNING_RATE = 0.0003
+PATIENCE = 8
 
 # Window preprocessing
 WINDOW_SIZE = SEQUENCE_LENGTH
@@ -74,7 +71,7 @@ HIDDEN1, HIDDEN2 = 64, 32
 BETA = 0.9
 THRESHOLD = 1.0
 
-DROPOUT = 0.20
+DROPOUT = 0.30
 
 WEIGHT_SCALE = 128  # Weight quantization only; NOT the input data scale.
 # Optional SNN-only regularizer; zero for a CNN-like classification objective.
@@ -88,6 +85,7 @@ def load_dataset():
     y = []
     source_files = []
     source_groups = []
+    source_splits = []
 
     csv_files = []
     for class_name in CLASS_NAMES:
@@ -106,38 +104,49 @@ def load_dataset():
         raise ValueError(f"No CSV files found in {ROOT}")
 
     manifest_path = ROOT / "manifest.csv"
-    manifest_groups = {}
-    if manifest_path.is_file():
-        manifest = pd.read_csv(manifest_path)
-        required_manifest_columns = {"csv_path", "label", "parent_path"}
-        if not required_manifest_columns.issubset(manifest.columns):
-            raise ValueError(
-                f"{manifest_path} must contain "
-                f"{sorted(required_manifest_columns)}"
-            )
+    if not manifest_path.is_file():
+        raise ValueError(f"Missing split manifest: {manifest_path}")
 
-        for row in manifest.itertuples(index=False):
-            csv_path = str(row.csv_path).replace("\\", "/")
-            parent_path = str(row.parent_path).replace("\\", "/")
-            label = str(row.label).strip()
-            group = f"{label}:{parent_path}"
-            if csv_path in manifest_groups and manifest_groups[csv_path] != group:
-                raise ValueError(
-                    f"Conflicting source recordings for {csv_path} "
-                    f"in {manifest_path}"
-                )
-            manifest_groups[csv_path] = group
-            manifest_groups.setdefault(parent_path, group)
-
-    augmented_files = [
-        path for path in csv_files if "_aug_" in path.stem.lower()
-    ]
-    if augmented_files and not manifest_path.is_file():
+    manifest = pd.read_csv(manifest_path)
+    required_manifest_columns = {"csv_path", "label", "parent_path", "source", "split"}
+    if not required_manifest_columns.issubset(manifest.columns):
         raise ValueError(
-            f"Augmented recordings were found in {ROOT}, but {manifest_path} "
-            "is missing. A manifest is required to keep augmented siblings "
-            "together when splitting the dataset."
+            f"{manifest_path} must contain {sorted(required_manifest_columns)}"
         )
+
+    manifest_entries = {}
+    group_splits = {}
+    original_groups = set()
+    for row in manifest.itertuples(index=False):
+        csv_path = str(row.csv_path).replace("\\", "/")
+        parent_path = str(row.parent_path).replace("\\", "/")
+        label = str(row.label).strip()
+        group = f"{label}:{parent_path}"
+        split = str(row.split).strip().lower()
+        source = str(row.source).strip().lower()
+        if split not in ("train", "validation", "test"):
+            raise ValueError(f"Invalid split '{split}' for {csv_path}")
+        if source not in ("original", "augmented_real"):
+            raise ValueError(f"Invalid source '{source}' for {csv_path}")
+        if source != "original" and split != "train":
+            raise ValueError(f"Augmented recording in {split}: {csv_path}")
+        if "_aug_" in Path(csv_path).stem.lower() and source == "original":
+            raise ValueError(f"Augmented filename marked as original: {csv_path}")
+        if csv_path in manifest_entries:
+            raise ValueError(f"Duplicate manifest entry: {csv_path}")
+        if group in group_splits and group_splits[group] != split:
+            raise ValueError(f"Source recording crosses splits: {group}")
+        group_splits[group] = split
+        if source == "original":
+            original_groups.add(group)
+        assume_100hz = str(getattr(row, "parent_rate_assumed", False)).strip().lower() == "true"
+        manifest_entries[csv_path] = (group, split, source, label, assume_100hz)
+
+    if set(group_splits) - original_groups:
+        raise ValueError("Manifest contains augmented recordings without original parents.")
+    actual_paths = {path.relative_to(ROOT).as_posix() for path in csv_files}
+    if actual_paths != set(manifest_entries):
+        raise ValueError("CSV files and manifest entries do not match.")
 
     total_files = len(csv_files)
     print(f"Loading {total_files} recordings from {ROOT}...")
@@ -147,6 +156,7 @@ def load_dataset():
 
     for index, file_path in enumerate(csv_files, start=1):
         relative_path = file_path.relative_to(ROOT).as_posix()
+        source_group, source_split, source, manifest_label, assume_100hz = manifest_entries[relative_path]
 
         print(
             f"\rLoading recording {index}/{total_files}: {relative_path}",
@@ -164,7 +174,10 @@ def load_dataset():
             raise ValueError(f"Missing columns in {file_path}")
 
         # Remove rows with missing values
-        df = df.dropna(subset=required_columns)
+        if source == "original" and assume_100hz:
+            df = df.dropna(subset=FEATURE_COLUMNS + ["label"])
+        else:
+            df = df.dropna(subset=required_columns)
 
         if df.empty:
             print(f"\nSkipping empty recording: {relative_path}")
@@ -172,11 +185,16 @@ def load_dataset():
             continue
 
         # Get timestamps and sensor readings
-        timestamps = df["timestamp"].to_numpy(dtype=np.float32)
+        if source == "original" and assume_100hz:
+            timestamps = np.arange(len(df), dtype=np.float64) / SAMPLING_RATE
+        elif source == "original":
+            timestamps = df["timestamp"].to_numpy(dtype=np.float64)
+        else:
+            timestamps = df["timestamp"].to_numpy(dtype=np.float32)
         sensor_data = df[FEATURE_COLUMNS].to_numpy(dtype=np.float32)
 
         # Get the label for this recording
-        labels = df["label"].astype(str).str.strip().unique()
+        labels = df["label"].astype(str).str.strip().str.lower().unique()
 
         if len(labels) != 1:
             raise ValueError(
@@ -191,18 +209,8 @@ def load_dataset():
                 f"Unknown label '{label}' in {file_path}"
             )
 
-        if (
-            "_aug_" in file_path.stem.lower()
-            and relative_path not in manifest_groups
-        ):
-            raise ValueError(
-                f"No source-recording entry for {relative_path} "
-                f"in {manifest_path}"
-            )
-        source_group = manifest_groups.get(
-            relative_path,
-            f"{label}:{relative_path}"
-        )
+        if label != manifest_label:
+            raise ValueError(f"Label mismatch with manifest: {relative_path}")
 
         # Sort timestamps and remove duplicates
         sort_indices = np.argsort(timestamps)
@@ -262,6 +270,7 @@ def load_dataset():
 
             source_files.append(relative_path)
             source_groups.append(source_group)
+            source_splits.append(source_split)
 
     print()
 
@@ -286,7 +295,7 @@ def load_dataset():
         count = np.sum(y == class_index)
         print(f"{class_name}: {count} windows")
 
-    return X, y, source_files, source_groups
+    return X, y, source_files, source_groups, source_splits
 
 
 def remove_window_mean(X):
@@ -300,40 +309,23 @@ def remove_window_mean(X):
     return X
 
 
-def split_dataset(X, y, source_groups, *, return_indices=False):
-
-    if not np.isclose(
-        TRAIN_SPLIT + VALIDATION_SPLIT + TEST_SPLIT,
-        1.0
-    ):
-        raise ValueError("Train, validation, and test splits must sum to 1.")
+def split_dataset(X, y, source_groups, source_splits, *, return_indices=False):
 
     groups = np.asarray(source_groups)
-    test_splitter = GroupShuffleSplit(
-        n_splits=1,
-        test_size=TEST_SPLIT,
-        random_state=42
-    )
-    train_val_indices, test_indices = next(
-        test_splitter.split(X, y, groups=groups)
-    )
+    splits = np.asarray(source_splits)
 
-    train_fraction = TRAIN_SPLIT / (TRAIN_SPLIT + VALIDATION_SPLIT)
-    train_val_splitter = GroupShuffleSplit(
-        n_splits=1,
-        train_size=train_fraction,
-        random_state=43
-    )
-    train_local_indices, val_local_indices = next(
-        train_val_splitter.split(
-            X[train_val_indices],
-            y[train_val_indices],
-            groups=groups[train_val_indices]
-        )
-    )
+    train_indices = np.flatnonzero(splits == "train")
+    val_indices = np.flatnonzero(splits == "validation")
+    test_indices = np.flatnonzero(splits == "test")
 
-    train_indices = train_val_indices[train_local_indices]
-    val_indices = train_val_indices[val_local_indices]
+    if len(train_indices) + len(val_indices) + len(test_indices) != len(y):
+        raise ValueError("Some windows have invalid split assignments.")
+
+    train_groups = set(groups[train_indices])
+    val_groups = set(groups[val_indices])
+    test_groups = set(groups[test_indices])
+    if (train_groups & val_groups or train_groups & test_groups or val_groups & test_groups):
+        raise ValueError("Source recording leakage between splits.")
 
     for split_name, indices in (
         ("training", train_indices),
@@ -580,11 +572,11 @@ def main():
     print(f'Epochs: {args.epochs} | Batch size: {args.batch_size} | LR: {args.lr} | Patience: {args.patience}')
     print('Training-time augmentation: disabled')
 
-    # Same preprocessing and group splits as the CNN (sort its CSV file lists too).
-    X, y, files, groups = load_dataset()
+    # Use the generator's fixed split assignments.
+    X, y, files, groups, splits = load_dataset()
     X = remove_window_mean(X)
     (X_train, X_val, X_test, y_train, y_val, y_test,
-     train_idx, val_idx, test_idx) = split_dataset(X, y, groups, return_indices=True)
+     train_idx, val_idx, test_idx) = split_dataset(X, y, groups, splits, return_indices=True)
     X_train, X_val, X_test, mean, std = normalize_data(X_train, X_val, X_test)
     normalized = ((X - mean) / std).astype(np.float32)
     del X

@@ -10,17 +10,17 @@ typedef ap_fixed<48,24> acc_t;
 
 constexpr int T = 384;
 constexpr int IN_CH = 6;
-constexpr int K1 = 5;
+constexpr int K1 = 7;
 constexpr int C1 = 8;
 constexpr int L1 = T - K1 + 1;          // 380
 constexpr int POOL1_SIZE = 4;
 constexpr int P1 = L1 / POOL1_SIZE;     // 95
-constexpr int K2 = 5;
+constexpr int K2 = 7;
 constexpr int C2 = 16;
 constexpr int L2 = P1 - K2 + 1;         // 91
 constexpr int POOL2_SIZE = 4;
 constexpr int P2 = L2 / POOL2_SIZE;     // 22
-constexpr int K3 = 5;
+constexpr int K3 = 7;
 constexpr int C3 = 16;
 constexpr int L3 = P2 - K3 + 1;         // 18
 constexpr int POOL3_SIZE = 2;

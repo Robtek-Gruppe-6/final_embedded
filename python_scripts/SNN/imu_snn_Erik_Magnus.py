@@ -38,9 +38,12 @@ CLASS_NAMES = [
 SAMPLING_RATE = 100
 SEQUENCE_LENGTH = 384
 NUM_CHANNELS = 6
-TRAIN_SPLIT = 0.70
-VALIDATION_SPLIT = 0.15
-TEST_SPLIT = 0.15
+TRAIN_SPLIT = 0.60
+VALIDATION_SPLIT = 0.20
+TEST_SPLIT = 0.20
+TRAIN_SPLIT = 0.60
+VALIDATION_SPLIT = 0.20
+TEST_SPLIT = 0.20
 
 # Training settings
 BATCH_SIZE = 16
@@ -51,6 +54,8 @@ DROPOUT_RATE = 0.2
 
 # Window preprocessing
 WINDOW_SIZE = SEQUENCE_LENGTH 
+WINDOW_STRIDE = 25
+WINDOW_STRIDE = 25
 DETREND_CHANNELS = (0, 1, 2)
 FEATURE_COLUMNS = [
     "acc_x",
@@ -64,7 +69,8 @@ FEATURE_COLUMNS = [
 # ============================================================
 # SNN CONFIGURATION
 # ============================================================
-SEED = 99
+SEED = 1492745663
+SEED = 1492745663
 POOL_SIZE = 4
 N_FEATURES = NUM_CHANNELS
 HIDDEN1, HIDDEN2 = 64, 32
@@ -82,11 +88,14 @@ def load_dataset():
     y = []
     source_files = []
     source_groups = []
+    source_splits = []
+    source_splits = []
 
     csv_files = []
     for class_name in CLASS_NAMES:
         class_dir = ROOT / class_name
-        class_files = sorted(class_dir.rglob("*.csv"))
+        class_files = list(class_dir.rglob("*.csv"))
+        class_files = list(class_dir.rglob("*.csv"))
 
         if not class_files:
             raise ValueError(
@@ -101,6 +110,10 @@ def load_dataset():
 
     manifest_path = ROOT / "manifest.csv"
     manifest_groups = {}
+    manifest_splits = {}
+    explicit_split_manifest = False
+    manifest_splits = {}
+    explicit_split_manifest = False
     if manifest_path.is_file():
         manifest = pd.read_csv(manifest_path)
         required_manifest_columns = {"csv_path", "label", "parent_path"}
@@ -109,6 +122,25 @@ def load_dataset():
                 f"{manifest_path} must contain "
                 f"{sorted(required_manifest_columns)}"
             )
+
+        explicit_split_manifest = (
+            "split" in manifest.columns
+            and set(manifest["split"].dropna().astype(str).str.lower()).issubset(
+                {"train", "validation", "test"}
+            )
+            and set(manifest["split"].dropna().astype(str).str.lower())
+            == {"train", "validation", "test"}
+        )
+            )
+
+        explicit_split_manifest = (
+            "split" in manifest.columns
+            and set(manifest["split"].dropna().astype(str).str.lower()).issubset(
+                {"train", "validation", "test"}
+            )
+            and set(manifest["split"].dropna().astype(str).str.lower())
+            == {"train", "validation", "test"}
+        )
 
         for row in manifest.itertuples(index=False):
             csv_path = str(row.csv_path).replace("\\", "/")
@@ -122,6 +154,34 @@ def load_dataset():
                 )
             manifest_groups[csv_path] = group
             manifest_groups.setdefault(parent_path, group)
+            if explicit_split_manifest:
+                manifest_splits[csv_path] = str(row.split).strip().lower()
+
+        if explicit_split_manifest:
+            discovered_paths = {
+                path.relative_to(ROOT).as_posix() for path in csv_files
+            }
+            if discovered_paths != set(manifest_splits):
+                missing = sorted(discovered_paths - set(manifest_splits))
+                stale = sorted(set(manifest_splits) - discovered_paths)
+                raise ValueError(
+                    "Manifest split assignments must cover exactly the CSVs "
+                    f"under {ROOT}. Missing={missing[:5]}, stale={stale[:5]}"
+                )
+            if explicit_split_manifest:
+                manifest_splits[csv_path] = str(row.split).strip().lower()
+
+        if explicit_split_manifest:
+            discovered_paths = {
+                path.relative_to(ROOT).as_posix() for path in csv_files
+            }
+            if discovered_paths != set(manifest_splits):
+                missing = sorted(discovered_paths - set(manifest_splits))
+                stale = sorted(set(manifest_splits) - discovered_paths)
+                raise ValueError(
+                    "Manifest split assignments must cover exactly the CSVs "
+                    f"under {ROOT}. Missing={missing[:5]}, stale={stale[:5]}"
+                )
 
     augmented_files = [
         path for path in csv_files if "_aug_" in path.stem.lower()
@@ -137,6 +197,8 @@ def load_dataset():
     print(f"Loading {total_files} recordings from {ROOT}...")
 
     skipped_files = 0
+    padded_files = 0
+    padded_files = 0
     for index, file_path in enumerate(csv_files, start=1):
         relative_path = file_path.relative_to(ROOT).as_posix()
 
@@ -164,7 +226,8 @@ def load_dataset():
             continue
 
         # Get timestamps and sensor readings
-        timestamps = df["timestamp"].to_numpy(dtype=np.float64)
+        timestamps = df["timestamp"].to_numpy(dtype=np.float32)
+        timestamps = df["timestamp"].to_numpy(dtype=np.float32)
         sensor_data = df[FEATURE_COLUMNS].to_numpy(dtype=np.float32)
 
         # Get the label for this recording
@@ -215,18 +278,80 @@ def load_dataset():
             skipped_files += 1
             continue
 
-        resampled_data = resample_recording(timestamps, sensor_data)
+        if len(timestamps) < WINDOW_SIZE:
+            padding = WINDOW_SIZE - len(timestamps)
+            left_padding = padding // 2
+            right_padding = padding - left_padding
+            sensor_data = np.pad(
+                sensor_data,
+                ((left_padding, right_padding), (0, 0)),
+                mode="edge"
+            )
+            start_positions = [0]
+            padded_files += 1
+        else:
+            start_positions = list(
+                range(
+                    0,
+                    len(timestamps) - WINDOW_SIZE + 1,
+                    WINDOW_STRIDE
+                )
+            )
+            final_start = len(timestamps) - WINDOW_SIZE
+            if start_positions[-1] != final_start:
+                start_positions.append(final_start)
+
+        if len(timestamps) < WINDOW_SIZE:
+            padding = WINDOW_SIZE - len(timestamps)
+            left_padding = padding // 2
+            right_padding = padding - left_padding
+            sensor_data = np.pad(
+                sensor_data,
+                ((left_padding, right_padding), (0, 0)),
+                mode="edge"
+            )
+            start_positions = [0]
+            padded_files += 1
+        else:
+            start_positions = list(
+                range(
+                    0,
+                    len(timestamps) - WINDOW_SIZE + 1,
+                    WINDOW_STRIDE
+                )
+            )
+            final_start = len(timestamps) - WINDOW_SIZE
+            if start_positions[-1] != final_start:
+                start_positions.append(final_start)
+
         class_index = CLASS_NAMES.index(label)
-        X.append(resampled_data)
-        y.append(class_index)
-        source_files.append(relative_path)
-        source_groups.append(source_group)
+        for start in start_positions:
+            end = start + WINDOW_SIZE
+            X.append(sensor_data[start:end])
+            y.append(class_index)
+            source_files.append(relative_path)
+            source_groups.append(source_group)
+            source_splits.append(
+                manifest_splits.get(relative_path, "")
+                if explicit_split_manifest else ""
+            )
+        for start in start_positions:
+            end = start + WINDOW_SIZE
+            X.append(sensor_data[start:end])
+            y.append(class_index)
+            source_files.append(relative_path)
+            source_groups.append(source_group)
+            source_splits.append(
+                manifest_splits.get(relative_path, "")
+                if explicit_split_manifest else ""
+            )
 
     print()
 
     if not X:
         raise ValueError(
-            "No recordings were resampled. Check your recording lengths "
+            "No windows were generated. Check your recording lengths "
+            "No windows were generated. Check your recording lengths "
             "and timestamps."
         )
 
@@ -237,28 +362,19 @@ def load_dataset():
     print("X shape:", X.shape)
     print("y shape:", y.shape)
     print("Unique source recordings:", len(set(source_groups)))
-    print("Resampled recordings:", len(X))
+    print("Total windows:", len(X))
+    print("Total windows:", len(X))
     print("Skipped recordings:", skipped_files)
+    print("Short recordings padded:", padded_files)
+    print("Short recordings padded:", padded_files)
 
     for class_index, class_name in enumerate(CLASS_NAMES):
         count = np.sum(y == class_index)
-        print(f"{class_name}: {count} recordings")
+        print(f"{class_name}: {count} windows")
+        print(f"{class_name}: {count} windows")
 
-    return X, y, source_files, source_groups
-
-
-def resample_recording(timestamps, sensor_data):
-    target_timestamps = np.linspace(
-        timestamps[0], timestamps[-1], WINDOW_SIZE
-    )
-    resampled = np.empty(
-        (WINDOW_SIZE, sensor_data.shape[1]), dtype=np.float32
-    )
-    for channel in range(sensor_data.shape[1]):
-        resampled[:, channel] = np.interp(
-            target_timestamps, timestamps, sensor_data[:, channel]
-        )
-    return resampled
+    return X, y, source_files, source_groups, source_splits
+    return X, y, source_files, source_groups, source_splits
 
 
 def temporal_average_pool(X, pool_size):
@@ -288,7 +404,8 @@ def remove_window_mean(X):
 
 
 def split_dataset(
-    X, y, source_groups, is_augmented, *, return_indices=False
+    X, y, source_groups, source_splits=None, seed=42, *, return_indices=False
+    X, y, source_groups, source_splits=None, seed=42, *, return_indices=False
 ):
 
     if not np.isclose(
@@ -298,48 +415,90 @@ def split_dataset(
         raise ValueError("Train, validation, and test splits must sum to 1.")
 
     groups = np.asarray(source_groups)
-    is_augmented = np.asarray(is_augmented, dtype=bool)
-    if len(X) != len(y) or len(X) != len(groups) or len(X) != len(is_augmented):
-        raise ValueError("Data, labels, groups, and augmentation flags must match.")
-
-    original_indices = np.flatnonzero(~is_augmented)
-    if not len(original_indices):
-        raise ValueError("No original recordings are available for validation and test.")
-
-    test_splitter = GroupShuffleSplit(
-        n_splits=1,
-        test_size=TEST_SPLIT,
-        random_state=42
+    has_explicit_splits = (
+        source_splits is not None
+        and set(source_splits) == {"train", "validation", "test"}
     )
-    train_val_local, test_local = next(
-        test_splitter.split(
-            X[original_indices],
-            y[original_indices],
-            groups=groups[original_indices]
+    if has_explicit_splits:
+        splits = np.asarray(source_splits)
+        group_splits = {}
+        for group, split in zip(groups, splits):
+            previous = group_splits.setdefault(group, split)
+            if previous != split:
+                raise ValueError(
+                    f"Source group {group} appears in multiple manifest splits."
+                )
+        train_indices = np.flatnonzero(splits == "train")
+        val_indices = np.flatnonzero(splits == "validation")
+        test_indices = np.flatnonzero(splits == "test")
+        print("Using train/validation/test assignments from manifest.")
+    else:
+        test_splitter = GroupShuffleSplit(
+            n_splits=1,
+            test_size=TEST_SPLIT,
+            random_state=seed
         )
-    )
-
-    train_fraction = TRAIN_SPLIT / (TRAIN_SPLIT + VALIDATION_SPLIT)
-    train_val_splitter = GroupShuffleSplit(
-        n_splits=1,
-        train_size=train_fraction,
-        random_state=43
-    )
-    train_original_local, val_local = next(
-        train_val_splitter.split(
-            X[original_indices[train_val_local]],
-            y[original_indices[train_val_local]],
-            groups=groups[original_indices[train_val_local]]
+        train_val_indices, test_indices = next(
+            test_splitter.split(X, y, groups=groups)
         )
+    has_explicit_splits = (
+        source_splits is not None
+        and set(source_splits) == {"train", "validation", "test"}
     )
+    if has_explicit_splits:
+        splits = np.asarray(source_splits)
+        group_splits = {}
+        for group, split in zip(groups, splits):
+            previous = group_splits.setdefault(group, split)
+            if previous != split:
+                raise ValueError(
+                    f"Source group {group} appears in multiple manifest splits."
+                )
+        train_indices = np.flatnonzero(splits == "train")
+        val_indices = np.flatnonzero(splits == "validation")
+        test_indices = np.flatnonzero(splits == "test")
+        print("Using train/validation/test assignments from manifest.")
+    else:
+        test_splitter = GroupShuffleSplit(
+            n_splits=1,
+            test_size=TEST_SPLIT,
+            random_state=seed
+        )
+        train_val_indices, test_indices = next(
+            test_splitter.split(X, y, groups=groups)
+        )
 
-    original_train_indices = original_indices[
-        train_val_local[train_original_local]
-    ]
-    val_indices = original_indices[train_val_local[val_local]]
-    test_indices = original_indices[test_local]
-    train_groups = np.unique(groups[original_train_indices])
-    train_indices = np.flatnonzero(np.isin(groups, train_groups))
+        train_fraction = TRAIN_SPLIT / (TRAIN_SPLIT + VALIDATION_SPLIT)
+        train_val_splitter = GroupShuffleSplit(
+            n_splits=1,
+            train_size=train_fraction,
+            random_state=seed + 1
+        )
+        train_local_indices, val_local_indices = next(
+            train_val_splitter.split(
+                X[train_val_indices],
+                y[train_val_indices],
+                groups=groups[train_val_indices]
+            )
+        )
+        train_fraction = TRAIN_SPLIT / (TRAIN_SPLIT + VALIDATION_SPLIT)
+        train_val_splitter = GroupShuffleSplit(
+            n_splits=1,
+            train_size=train_fraction,
+            random_state=seed + 1
+        )
+        train_local_indices, val_local_indices = next(
+            train_val_splitter.split(
+                X[train_val_indices],
+                y[train_val_indices],
+                groups=groups[train_val_indices]
+            )
+        )
+
+        train_indices = train_val_indices[train_local_indices]
+        val_indices = train_val_indices[val_local_indices]
+        train_indices = train_val_indices[train_local_indices]
+        val_indices = train_val_indices[val_local_indices]
 
     for split_name, indices in (
         ("training", train_indices),
@@ -365,9 +524,6 @@ def split_dataset(
     print("Training recordings:", len(set(groups[train_indices])))
     print("Validation recordings:", len(set(groups[val_indices])))
     print("Test recordings:", len(set(groups[test_indices])))
-    print("Training augmented recordings:", int(is_augmented[train_indices].sum()))
-    if is_augmented[val_indices].any() or is_augmented[test_indices].any():
-        raise RuntimeError("Validation and test splits must contain original recordings only.")
 
     result = (X_train, X_val, X_test, y_train, y_val, y_test)
     if return_indices:
@@ -605,18 +761,18 @@ def main():
         f'Temporal average pool size: {args.pool_size} '
         f'({SEQUENCE_LENGTH // args.pool_size} SNN timesteps)'
     )
-    print('On-the-fly augmentation: disabled; precomputed augmentation is training-only')
+    print('On-the-fly augmentation: disabled; precomputed siblings stay in the same split')
+    print('On-the-fly augmentation: disabled; precomputed siblings stay in the same split')
 
-    # Same preprocessing and group splits as the CNN (sort its CSV file lists too).
-    X, y, files, groups = load_dataset()
-    is_augmented = np.asarray(
-        ["_aug_" in Path(file).stem.lower() for file in files],
-        dtype=bool
-    )
+    # Match the CNN's fixed-window preprocessing and source-group split.
+    X, y, files, groups, source_splits = load_dataset()
+    # Match the CNN's fixed-window preprocessing and source-group split.
+    X, y, files, groups, source_splits = load_dataset()
     X = remove_window_mean(X)
     (X_train, X_val, X_test, y_train, y_val, y_test,
      train_idx, val_idx, test_idx) = split_dataset(
-        X, y, groups, is_augmented, return_indices=True
+        X, y, groups, source_splits, seed=SEED, return_indices=True
+        X, y, groups, source_splits, seed=SEED, return_indices=True
     )
     X_train, X_val, X_test, mean, std = normalize_data(X_train, X_val, X_test)
     normalized = ((X - mean) / std).astype(np.float32)
@@ -625,7 +781,16 @@ def main():
     X_val = temporal_average_pool(X_val, args.pool_size)
     X_test = temporal_average_pool(X_test, args.pool_size)
     normalized = temporal_average_pool(normalized, args.pool_size)
-    class_weights = compute_class_weight('balanced', classes=np.arange(NUM_CLASSES), y=y_train)
+    class_weights = np.sqrt(
+        compute_class_weight(
+            'balanced', classes=np.arange(NUM_CLASSES), y=y_train
+        )
+    )
+    class_weights = np.sqrt(
+        compute_class_weight(
+            'balanced', classes=np.arange(NUM_CLASSES), y=y_train
+        )
+    )
     # Use only the windows already present in the dataset.
     print('Class weights:', {name: round(float(w), 2) for name, w in zip(CLASS_NAMES, class_weights)})
     print('Train:', X_train.shape, 'Validation:', X_val.shape, 'Test:', X_test.shape)
@@ -782,8 +947,10 @@ def main():
                     pooling='temporal average',
                     class_names=CLASS_NAMES,
                     feature_columns=FEATURE_COLUMNS, sample_rate_hz=SAMPLING_RATE,
-                    resampling_method='linear interpolation over recording timestamps',
-                    resampled_length=WINDOW_SIZE, windows_per_recording=1,
+                    window_length=WINDOW_SIZE, window_stride=WINDOW_STRIDE,
+                    short_recording_padding='edge',
+                    window_length=WINDOW_SIZE, window_stride=WINDOW_STRIDE,
+                    short_recording_padding='edge',
                     detrend_channels=DETREND_CHANNELS,
                     normalization_mean=mean.tolist(), normalization_std=std.tolist(),
                     beta=BETA, threshold=THRESHOLD, reset_mechanism='subtract', reset_delay=True,
@@ -793,7 +960,10 @@ def main():
                     batch_size=args.batch_size, epochs=args.epochs, learning_rate=args.lr,
                     patience=args.patience, spike_penalty_weight=SPIKE_PENALTY_WEIGHT,
                     training_time_augmentation=False,
-                    precomputed_augmentation_in_training=True,
+                    precomputed_augmentation=True,
+                    augmentation_kept_with_source_group=True,
+                    precomputed_augmentation=True,
+                    augmentation_kept_with_source_group=True,
                     test_loss=test_loss, test_accuracy=test_acc, snntorch_version=snn.__version__)
     torch.save(model.state_dict(), out / 'snn_mlp_dict.pt')
     torch.save(dict(model_state_dict=model.state_dict(), **metadata), out / 'snn_mlp_checkpoint.pt')
