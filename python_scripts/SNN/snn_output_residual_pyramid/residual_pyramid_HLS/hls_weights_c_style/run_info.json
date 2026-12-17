@@ -1,0 +1,88 @@
+{
+  "architecture": "residual_pyramid",
+  "input_shape": [
+    384,
+    6
+  ],
+  "class_names": [
+    "circle",
+    "idle",
+    "square",
+    "stroke",
+    "triangle"
+  ],
+  "feature_columns": [
+    "acc_x",
+    "acc_y",
+    "acc_z",
+    "gyro_x",
+    "gyro_y",
+    "gyro_z"
+  ],
+  "sample_rate_hz": 100,
+  "window_length": 384,
+  "window_stride": 25,
+  "detrend_channels": [
+    0,
+    1,
+    2
+  ],
+  "normalization_mean": [
+    7.515144773151405e-08,
+    -3.1530005273339157e-09,
+    -3.9031116116916564e-09,
+    0.7659308314323425,
+    -0.31752660870552063,
+    -0.8652766346931458
+  ],
+  "normalization_std": [
+    17.07755470275879,
+    1.611581563949585,
+    2.691852331161499,
+    27.76548957824707,
+    26.633251190185547,
+    25.26865005493164
+  ],
+  "conv_filters": [
+    24,
+    32,
+    32
+  ],
+  "kernel_sizes": [
+    7,
+    5,
+    3
+  ],
+  "input_temporal_pool": 4,
+  "conv1_stride": 1,
+  "temporal_readout_bins": 7,
+  "pool_sizes": [
+    2,
+    2,
+    1
+  ],
+  "lif_beta": 0.9,
+  "lif_threshold": 1.0,
+  "dropout_rate": 0.3,
+  "readout_dropout_rate": 0.0,
+  "temporal_readout_levels": [
+    1,
+    2,
+    4
+  ],
+  "pooling": "average",
+  "l2_regularization": 0.0001,
+  "source_balanced_sampling": true,
+  "checkpoint_selection": "validation_macro_f1",
+  "best_epoch": 18,
+  "best_validation_macro_f1": 0.7465579769158821,
+  "batch_size": 64,
+  "samples_per_epoch": 39099,
+  "epochs_requested": 30,
+  "learning_rate": 0.0001,
+  "final_learning_rate": 0.0001,
+  "learning_rate_scheduler": null,
+  "patience": 8,
+  "test_loss": 0.7272080037472469,
+  "test_accuracy": 0.7769985974754559
+}

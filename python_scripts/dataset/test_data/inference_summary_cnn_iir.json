@@ -1,0 +1,9 @@
+{
+  "test_name": "CNN_IIR",
+  "model": "cnn",
+  "hardware_filter": "iir",
+  "average_inference_time_us": 2675.6787878787877,
+  "successful_inferences": 330,
+  "failed_inferences": 0,
+  "accuracy": 0.8515151515151516
+}

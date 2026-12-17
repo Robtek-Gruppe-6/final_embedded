@@ -1,0 +1,9 @@
+{
+  "test_name": "CNN_FIR",
+  "model": "cnn",
+  "hardware_filter": "fir",
+  "average_inference_time_us": 2673.609090909091,
+  "successful_inferences": 330,
+  "failed_inferences": 0,
+  "accuracy": 0.8515151515151516
+}

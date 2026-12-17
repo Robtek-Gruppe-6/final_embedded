@@ -1,0 +1,9 @@
+{
+  "test_name": "SNN_IIR",
+  "model": "snn",
+  "hardware_filter": "iir",
+  "average_inference_time_us": 2072.70303030303,
+  "successful_inferences": 330,
+  "failed_inferences": 0,
+  "accuracy": 0.8727272727272727
+}

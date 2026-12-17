@@ -1,0 +1,138 @@
+{
+  "normalized": [
+    -13559,
+    25400
+  ],
+  "conv1_absolute_bound": [
+    39266,
+    68985498
+  ],
+  "conv1_mac": [
+    -30934586,
+    34179872
+  ],
+  "shortcut1_absolute_bound": [
+    13149,
+    32804696
+  ],
+  "shortcut1_mac": [
+    -27911540,
+    28388911
+  ],
+  "conv1_combined": [
+    -49592499,
+    41419061
+  ],
+  "conv1_membrane": [
+    -157150,
+    115002
+  ],
+  "conv1_decay_product": [
+    -1414350,
+    1035018
+  ],
+  "conv2_absolute_bound": [
+    14336,
+    37707776
+  ],
+  "conv2_mac": [
+    -12815872,
+    10905600
+  ],
+  "shortcut2_absolute_bound": [
+    9216,
+    19871232
+  ],
+  "shortcut2_mac": [
+    -10969600,
+    9035776
+  ],
+  "conv2_combined": [
+    -19942912,
+    16526848
+  ],
+  "conv2_membrane": [
+    -62871,
+    47835
+  ],
+  "conv2_decay_product": [
+    -565839,
+    430515
+  ],
+  "conv3_absolute_bound": [
+    730112,
+    33811968
+  ],
+  "conv3_mac": [
+    -9393664,
+    10518016
+  ],
+  "conv3_combined": [
+    -9251840,
+    10723328
+  ],
+  "conv3_membrane": [
+    -26890,
+    21398
+  ],
+  "conv3_decay_product": [
+    -242010,
+    192582
+  ],
+  "classifier_absolute_bound": [
+    10069898,
+    28701713
+  ],
+  "classifier_mac": [
+    -21945390,
+    14767092
+  ],
+  "conv1_weights": [
+    -707,
+    761
+  ],
+  "conv1_bias": [
+    -176,
+    117
+  ],
+  "shortcut1_weights": [
+    -1328,
+    1335
+  ],
+  "shortcut1_bias": [
+    -171,
+    119
+  ],
+  "conv2_weights": [
+    -1713,
+    1437
+  ],
+  "conv2_bias": [
+    -2034,
+    1920
+  ],
+  "shortcut2_weights": [
+    -2862,
+    2714
+  ],
+  "shortcut2_bias": [
+    -1786,
+    1552
+  ],
+  "conv3_weights": [
+    -1935,
+    1438
+  ],
+  "conv3_bias": [
+    -4989,
+    5999
+  ],
+  "classifier_weights": [
+    -837,
+    742
+  ],
+  "classifier_bias": [
+    -190,
+    158
+  ]
+}

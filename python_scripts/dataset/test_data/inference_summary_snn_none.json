@@ -1,0 +1,9 @@
+{
+  "test_name": "SNN_RAW",
+  "model": "snn",
+  "hardware_filter": "none",
+  "average_inference_time_us": 2090.609090909091,
+  "successful_inferences": 330,
+  "failed_inferences": 0,
+  "accuracy": 0.8727272727272727
+}

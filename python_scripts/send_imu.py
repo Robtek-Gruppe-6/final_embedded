@@ -2,7 +2,8 @@
 """Send raw IMU recordings to the board over UART and score its predictions.
 
 Each CSV is resampled to 384 samples x 6 channels and sent as raw float32 sensor
-values. The board performs detrending and normalization.
+values. Filtering is performed by the hardware, not in this script. The
+--filter option labels which hardware filter was selected for the test.
 
 Host -> board frame (little endian):
     0xA5 0x5A | model u8 (0 keep, 1 CNN, 2 SNN) | 2304 x float32 | u32 byte-sum
@@ -10,6 +11,7 @@ Board -> host response:
     0xA5 0x5A | status u8 | pred u8 | runtime_us u32 | 5 x float32 logits
 """
 import argparse
+import json
 import struct
 import sys
 from pathlib import Path
@@ -30,6 +32,7 @@ DEFAULT_DATASET = ROOT / "dataset" / "test_data"
 CLASS_NAMES_FILE = ROOT / "weights_c_style" / "class_names.txt"
 MAGIC = b"\xa5\x5a"
 MODEL_IDS = {"keep": 0, "cnn": 1, "snn": 2}
+FILTERS = ("none", "fir", "iir")
 STATUS_TEXT = {
     0: "ok",
     1: "board timed out receiving the frame",
@@ -152,17 +155,46 @@ def collect_csv_files(input_path, classes):
     return csv_files, source
 
 
-def save_confusion_matrix(true_labels, predictions, classes, output_path):
+def save_confusion_matrix(
+    true_labels, predictions, classes, output_path, test_name, model_name,
+    filter_name, average_inference_us,
+):
     matrix = confusion_matrix(
         true_labels, predictions, labels=list(range(len(classes)))
     )
-    figure, axis = plt.subplots(figsize=(8, 6))
-    display = ConfusionMatrixDisplay(
+    row_totals = matrix.sum(axis=1, keepdims=True)
+    normalized_matrix = np.divide(
+        matrix,
+        row_totals,
+        out=np.zeros(matrix.shape, dtype=np.float64),
+        where=row_totals != 0,
+    )
+    accuracy = np.trace(matrix) / matrix.sum()
+
+    figure, axes = plt.subplots(1, 2, figsize=(14, 6))
+    count_display = ConfusionMatrixDisplay(
         confusion_matrix=matrix, display_labels=classes
     )
-    display.plot(ax=axis, cmap="Blues", values_format="d", colorbar=False)
-    axis.set_title("Board confusion matrix")
-    figure.tight_layout()
+    count_display.plot(
+        ax=axes[0], cmap="Blues", values_format="d", colorbar=False
+    )
+    axes[0].set_title("Confusion matrix (counts)")
+
+    normalized_display = ConfusionMatrixDisplay(
+        confusion_matrix=normalized_matrix, display_labels=classes
+    )
+    normalized_display.plot(
+        ax=axes[1], cmap="Blues", values_format=".1%", colorbar=False
+    )
+    axes[1].set_title("Normalized by true class")
+
+    figure.suptitle(
+        f"Test: {test_name} | Model: {model_name.upper()} | "
+        f"Filter: {filter_name.upper()} | Accuracy: {accuracy:.1%} "
+        f"({np.trace(matrix)}/{matrix.sum()}) | "
+        f"Avg inference: {average_inference_us:.1f} us"
+    )
+    figure.tight_layout(rect=(0, 0, 1, 0.92))
     figure.savefig(output_path, dpi=150)
     plt.close(figure)
     return matrix
@@ -178,19 +210,38 @@ def main():
         help=f"labeled CSV or dataset folder (default: {DEFAULT_DATASET})",
     )
     ap.add_argument("--port", default="COM8", help="serial port (default: COM8)")
-    ap.add_argument("--baud", type=int, default=115200,
-                    help="must match the board's UART baud rate (default 115200)")
+    ap.add_argument("--baud", type=int, default=4000000,
+                    help="must match the board's UART baud rate (default: 4000000)")
     ap.add_argument("--model", choices=list(MODEL_IDS), default="cnn",
                     help="which model the board should use")
+    ap.add_argument(
+        "--filter",
+        choices=FILTERS,
+        default="none",
+        help="label the hardware filter selected for this test; does not change it",
+    )
+    ap.add_argument(
+        "--test-name",
+        help="label for this test in the confusion-matrix figure "
+             "(defaults to the input folder or CSV name)",
+    )
     args = ap.parse_args()
 
     classes = load_class_names()
     csv_files, source = collect_csv_files(args.input, classes)
     model_id = MODEL_IDS[args.model]
+    test_name = args.test_name or (
+        args.input.stem if args.input.is_file() else args.input.name
+    )
     true_labels = []
     predictions = []
+    inference_times_us = []
     failures = 0
 
+    print(
+        f"Test: {test_name} | model={args.model} | filter={args.filter} | "
+        f"port={args.port} | baud={args.baud}"
+    )
     with serial.Serial(args.port, args.baud, timeout=5) as ser:
         for index, csv_path in enumerate(csv_files, start=1):
             window, label = preprocess_recording(csv_path)
@@ -220,6 +271,7 @@ def main():
 
             true_labels.append(classes.index(label))
             predictions.append(pred)
+            inference_times_us.append(us)
             print(
                 f"{index}/{len(csv_files)} {csv_path.name}: "
                 f"predicted={classes[pred]}, true={label} ({us} us)"
@@ -228,15 +280,31 @@ def main():
     if not true_labels:
         sys.exit("No successful predictions, nothing to score.")
 
-    output_path = source / "confusion_matrix.png"
+    average_inference_us = float(np.mean(inference_times_us))
+    output_path = source / f"confusion_matrix_{args.model}_{args.filter}.png"
     matrix = save_confusion_matrix(
-        true_labels, predictions, classes, output_path
+        true_labels, predictions, classes, output_path,
+        test_name, args.model, args.filter, average_inference_us,
     )
+    summary_path = source / f"inference_summary_{args.model}_{args.filter}.json"
+    summary = {
+        "test_name": test_name,
+        "model": args.model,
+        "hardware_filter": args.filter,
+        "average_inference_time_us": average_inference_us,
+        "successful_inferences": len(inference_times_us),
+        "failed_inferences": failures,
+        "accuracy": float(np.trace(matrix) / len(true_labels)),
+    }
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
     print("\nConfusion matrix (rows=true, columns=predicted):")
     print(matrix)
     print(f"Saved confusion matrix to: {output_path}")
     print(f"Label accuracy: {np.trace(matrix)}/{len(true_labels)} "
           f"= {np.trace(matrix) / len(true_labels):.1%}")
+    print(f"Average board inference time: {average_inference_us:.1f} us")
+    print(f"Saved inference summary to: {summary_path}")
     if failures:
         print(f"{failures} recording(s) failed on the board and were not scored.")
 
