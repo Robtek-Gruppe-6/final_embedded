@@ -64,6 +64,7 @@ __pycache__/
 .mypy_cache/
 .cache/
 /python_scripts/weights_c_style/dataset_inputs.txt
+/python_scripts/CNN/weights_c_style/dataset_inputs.txt
 /python_scripts/SNN/snn_output_erik_magnus_4/weights_c_style/dataset_inputs.txt
 /python_scripts/dataset/augmented_train_v3/
 /python_scripts/dataset/augmented_development_v4/
