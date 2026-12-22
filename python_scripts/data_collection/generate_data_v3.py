@@ -12,7 +12,7 @@ from pathlib import Path
 import shutil
 import numpy as np
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent
 FS = 100
 CLASSES = ('circle','square','triangle','stroke','idle')
 CHANNELS = ('acc_x','acc_y','acc_z','gyro_x','gyro_y','gyro_z')

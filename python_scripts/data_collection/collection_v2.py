@@ -14,7 +14,7 @@ from pathlib import Path
 PORT = "COM8"
 BAUDRATE = 115200
 SAMPLE_RATE_HZ = 100
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 DATASET_DIR = BASE_DIR / "dataset"
 SHAPES = ("circle", "square", "triangle", "stroke", "idle")
 HEADER = ("timestamp", "acc_x", "acc_y", "acc_z",

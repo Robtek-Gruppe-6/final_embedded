@@ -11,7 +11,7 @@ import serial
 
 PORT = "COM3"
 BAUDRATE = 115200
-DATASET_DIR = Path("dataset")
+DATASET_DIR = Path(__file__).resolve().parent.parent / "dataset"
 SHAPES = ["circle", "square", "triangle", "stroke", "idle"]
 
 parser = argparse.ArgumentParser(

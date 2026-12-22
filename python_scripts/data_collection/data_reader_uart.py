@@ -8,7 +8,7 @@ from datetime import datetime
 PORT = "COM8"
 BUARDRATE = 115200
 
-DATASET_DIR = Path("dataset")
+DATASET_DIR = Path(__file__).resolve().parent.parent / "dataset"
 
 parser = argparse.ArgumentParser(prog='collection', description='Collects data from UART and saves it to file with label')
 

@@ -27,28 +27,28 @@ constexpr int MAX_TEST_SAMPLES = 1000;  // maximum number of windows to run
 
 // Independent floating-point reference using the exported (BN-folded) weights.
 static const double W1[K1][IN_CH][C1] =
-#include "../../python_scripts/weights_c_style/conv1_weights.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv1_weights.txt"
 ;
 static const double B1[C1] =
-#include "../../python_scripts/weights_c_style/conv1_bias.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv1_bias.txt"
 ;
 static const double W2[K2][C1][C2] =
-#include "../../python_scripts/weights_c_style/conv2_weights.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv2_weights.txt"
 ;
 static const double B2[C2] =
-#include "../../python_scripts/weights_c_style/conv2_bias.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv2_bias.txt"
 ;
 static const double W3[K3][C2][C3] =
-#include "../../python_scripts/weights_c_style/conv3_weights.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv3_weights.txt"
 ;
 static const double B3[C3] =
-#include "../../python_scripts/weights_c_style/conv3_bias.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv3_bias.txt"
 ;
 static const double WD[C3][N_CLASSES] =
-#include "../../python_scripts/weights_c_style/classifier_weights.txt"
+#include "../../python_scripts/CNN/weights_c_style/classifier_weights.txt"
 ;
 static const double BD[N_CLASSES] =
-#include "../../python_scripts/weights_c_style/classifier_bias.txt"
+#include "../../python_scripts/CNN/weights_c_style/classifier_bias.txt"
 ;
 static const char *CLASS_NAMES[N_CLASSES] = {
     "circle", "idle", "square", "stroke", "triangle"
@@ -56,10 +56,10 @@ static const char *CLASS_NAMES[N_CLASSES] = {
 
 // The exported subset (a few windows per class, see the Python export snippet).
 constexpr int DATASET_SIZE =
-#include "../../python_scripts/weights_c_style/dataset_size.txt"
+#include "../../python_scripts/CNN/weights_c_style/dataset_size.txt"
 ;
 static const int DATASET_LABELS[DATASET_SIZE] =
-#include "../../python_scripts/weights_c_style/dataset_labels.txt"
+#include "../../python_scripts/CNN/weights_c_style/dataset_labels.txt"
 ;
 
 static bool read_next_number(std::istream &stream, double &value) {
@@ -168,7 +168,7 @@ static bool run_dataset() {
     size_t dir_end = source_path.find_last_of("/\\");
     std::string dir = dir_end == std::string::npos
         ? "" : source_path.substr(0, dir_end + 1);
-    std::string base = dir + "../../python_scripts/weights_c_style/";
+    std::string base = dir + "../../python_scripts/CNN/weights_c_style/";
 
     std::ifstream dataset((base + "dataset_inputs.txt").c_str());
     if (!dataset) {

@@ -30,28 +30,28 @@ constexpr int N_CLASSES = 5;
 // Include the brace-enclosed array initializers exported by cnn_model.py.
 namespace weights {
 static const weight_t CONV1_W[K1][IN_CH][C1] =
-#include "../../python_scripts/weights_c_style/conv1_weights.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv1_weights.txt"
 ;
 static const weight_t CONV1_B[C1] =
-#include "../../python_scripts/weights_c_style/conv1_bias.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv1_bias.txt"
 ;
 static const weight_t CONV2_W[K2][C1][C2] =
-#include "../../python_scripts/weights_c_style/conv2_weights.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv2_weights.txt"
 ;
 static const weight_t CONV2_B[C2] =
-#include "../../python_scripts/weights_c_style/conv2_bias.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv2_bias.txt"
 ;
 static const weight_t CONV3_W[K3][C2][C3] =
-#include "../../python_scripts/weights_c_style/conv3_weights.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv3_weights.txt"
 ;
 static const weight_t CONV3_B[C3] =
-#include "../../python_scripts/weights_c_style/conv3_bias.txt"
+#include "../../python_scripts/CNN/weights_c_style/conv3_bias.txt"
 ;
 static const weight_t CLS_W[C3][N_CLASSES] =
-#include "../../python_scripts/weights_c_style/classifier_weights.txt"
+#include "../../python_scripts/CNN/weights_c_style/classifier_weights.txt"
 ;
 static const weight_t CLS_B[N_CLASSES] =
-#include "../../python_scripts/weights_c_style/classifier_bias.txt"
+#include "../../python_scripts/CNN/weights_c_style/classifier_bias.txt"
 ;
 }
 

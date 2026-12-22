@@ -15,12 +15,10 @@ from sklearn.model_selection import GroupShuffleSplit
 from sklearn.metrics import classification_report, confusion_matrix
 from sklearn.utils.class_weight import compute_class_weight  # CHANGED: new import
 
-
-
-
+PYTHON_ROOT = Path(__file__).resolve().parent.parent
 
 #CONFIG
-ROOT = Path(__file__).resolve().parent / "dataset" / "augmented_development_v4"
+ROOT = PYTHON_ROOT / "dataset" / "augmented_development_v4"
 
 print(ROOT)
 
@@ -502,7 +500,10 @@ def plot_training_accuracy(history):
     plt.tight_layout()
     run_stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     plot_path = (
-        Path(__file__).resolve().parent
+        PYTHON_ROOT
+        / "artifacts"
+        / "cnn"
+        / "training_accuracy"
         / f"training_accuracy_{run_stamp}.png"
     )
     try:

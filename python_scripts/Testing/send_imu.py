@@ -27,9 +27,9 @@ from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
 T, CH = 384, 6
 N_CLASSES = 5
 COLS = ["acc_x", "acc_y", "acc_z", "gyro_x", "gyro_y", "gyro_z"]
-ROOT = Path(__file__).resolve().parent
-DEFAULT_DATASET = ROOT / "dataset" / "test_data"
-CLASS_NAMES_FILE = ROOT / "weights_c_style" / "class_names.txt"
+PYTHON_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DATASET = PYTHON_ROOT / "dataset" / "test_data"
+CLASS_NAMES_FILE = PYTHON_ROOT / "CNN" / "weights_c_style" / "class_names.txt"
 MAGIC = b"\xa5\x5a"
 MODEL_IDS = {"keep": 0, "cnn": 1, "snn": 2}
 FILTERS = ("none", "fir", "iir")
